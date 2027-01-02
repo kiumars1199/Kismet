@@ -9,7 +9,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { ReactElement } from "react";
 
 const params = vi.hoisted(() => ({ value: "" }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), useSearchParams: () => new URLSearchParams(params.value) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }), useSearchParams: () => new URLSearchParams(params.value) }));
 vi.mock("@/lib/me", () => ({ currentMe: () => null, useMe: () => null, loadMe: vi.fn() }));
 vi.mock("@/components/journal/LogBetButton", () => ({ LogBetButton: () => null }));
 vi.mock("@/components/check/HowToBet", () => ({ HowToBet: () => null }));
@@ -220,6 +220,18 @@ it("'Forgot password?' tapped before the scripts: the reset email is asked for o
   expect(calls.filter((c) => c.url === "/api/auth/password")).toEqual([]);   // never the log-in itself
   expect(window.location.hash).toBe("");
   expect(screen.getByRole("button", { name: "Forgot password?" })).toBeTruthy();   // a real button again
+});
+
+// Jan 2: "not-an-email" typed, and the answer was "Enter your email above": it had been entered. It is asked to be checked instead.
+it("'Forgot password?' with an address that is not whole: says to check it, and sends nothing", async () => {
+  const calls = sent();
+  render(<LoginForm mode="login" next="/" />);
+  const box = screen.getByLabelText("Email", { selector: "input" }) as HTMLInputElement;
+  fireEvent.change(box, { target: { value: "not-an-email" } });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Forgot password?" })); });
+  await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Check your email address, then choose “Forgot password?” again."));
+  expect(screen.getByRole("status").textContent).not.toContain("Enter your email above");
+  expect(calls.filter((c) => c.url === "/api/auth/reset")).toEqual([]);
 });
 
 it("'Forgot password?' tapped early with no email typed: it asks for the email, as a tap does, and sends nothing", async () => {

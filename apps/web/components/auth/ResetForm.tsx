@@ -1,10 +1,18 @@
 "use client";
 // /reset-password form: POST /api/auth/password/update (needs the session and reset marker the email link set).
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useId, useRef, useState, useTransition, type FormEvent } from "react";
 import { btnPrimary, input } from "@/components/kit";
 import { fetchEnds } from "@/lib/fetchEnds";
 import { takeResetNext } from "@/lib/auth/reset-next";
+
+/** Set in this tab when the new password is saved. Back to this page brings the form as it first arrived, empty and live, though the
+ *  link behind it is spent: it read as if the change had not happened, and saving again answered "Open the reset link from your email
+ *  again." (Jan 2). A form that finds this asks the server for the page as it is now ("Password changed"). */
+export const RESET_SAVED_KEY = "kismet:reset-saved";
+const saved = { mark() { try { sessionStorage.setItem(RESET_SAVED_KEY, "1"); } catch { /* storage off: the old behaviour */ } },
+  take() { try { const was = sessionStorage.getItem(RESET_SAVED_KEY) === "1"; sessionStorage.removeItem(RESET_SAVED_KEY); return was; } catch { return false; } } };
 
 export function ResetForm({ email }: { email?: string | null } = {}) {
   const [password, setPassword] = useState("");
@@ -14,6 +22,13 @@ export function ResetForm({ email }: { email?: string | null } = {}) {
   // Where they were headed when they tapped "Forgot password?" in this browser (lib/auth/reset-next.ts): offered first, with Today beside it.
   const [next, setNext] = useState<string | null>(null);
   const id = useId();
+  // A form that came back with Back after the save (see RESET_SAVED_KEY). While the server is asked, it already says what happened;
+  // a new reset link opened later in this tab gets its form once the answer is in.
+  const router = useRouter();
+  const [asking, ask] = useTransition();
+  const [returned, setReturned] = useState(false);
+  const arrived = useRef(false);   // once, as the form arrives: a later render must not spend the mark this same form has just set
+  useEffect(() => { if (arrived.current) return; arrived.current = true; if (saved.take()) { setReturned(true); ask(() => router.refresh()); } }, [router]);
   // Typed before this page's scripts were ready (the email link opens the page afresh; on a slow phone the box is there a second or more
   // earlier). The box held the password and this form did not: it was emptied at the next tap (Dec 25). Read once, when the scripts arrive.
   useEffect(() => {
@@ -32,7 +47,7 @@ export function ResetForm({ email }: { email?: string | null } = {}) {
     const res = await fetchEnds("/api/auth/password/update", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password }),
     }).catch(() => null);
-    if (res?.ok) { setNext(takeResetNext()); return setState("done"); }
+    if (res?.ok) { saved.mark(); setNext(takeResetNext()); return setState("done"); }
     setState("idle");
     setError(((await res?.json().catch(() => null)) as { error?: string } | null)?.error ?? "Couldn't save it. Check your connection and try again.");
   }
@@ -42,6 +57,15 @@ export function ResetForm({ email }: { email?: string | null } = {}) {
   const doneHeading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (state === "done") doneHeading.current?.focus({ preventScroll: true }); }, [state]);
 
+  if (returned && asking) {
+    return (
+      <div role="status" data-testid="reset-returned" className="flex flex-col gap-3 rounded-card border border-accent-border bg-accent-bg p-5">
+        <h2 className="text-lg font-semibold text-accent-soft">Password changed</h2>
+        <p className="text-sm leading-relaxed text-accent-softer">You&apos;re signed in. Next time, log in with the new password.</p>
+        <Link href="/" className={`${btnPrimary} w-fit`}>Go to Today</Link>
+      </div>
+    );
+  }
   if (state === "done") {
     return (
       <div role="status" className="flex flex-col gap-3 rounded-card border border-accent-border bg-accent-bg p-5">

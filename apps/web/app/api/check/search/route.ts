@@ -15,6 +15,7 @@ import { withoutPlayoffs } from "@/lib/check/without-number";
 import { fullTeams, ownWordsFirst, PHRASE_POOL, phraseFirst } from "@/lib/check/phrase-first";
 import { searchable } from "@/lib/check/words";
 import { withoutOdds } from "@/lib/check/typed-odds";
+import { nearestPrices, priceAsked } from "@/lib/check/typed-price";
 import { anyDay, withoutDay } from "@/lib/check/without-day";
 import { fullTitle } from "@/lib/card";
 import { withTier } from "@/lib/data/respond";
@@ -89,6 +90,13 @@ export async function GET(req: Request): Promise<Response> {
     }
     // "shai over 30": his nearest lines, on that side (Jan 1)
     if (!markets.length) markets = near();
+    // "bitcoin 100k" with no bet at that price: the nearest ones
+    const at = markets.length ? undefined : priceAsked(parsed.data.q);
+    if (at && !asksNothing(at.rest, store.search.cities)) {
+      const { rows } = apply(store, { ...FilterState.parse({ q: at.rest, tz }), page_size: 200 }, undefined, undefined, { quick: true });
+      const below = /\b(?:under|below)\b/i.test(parsed.data.q), once = [...new Map(rows.map((r) => [r.market.id, r])).values()];
+      markets = nearestPrices(once, at, (r) => r.market).slice(0, 4).map((r) => hit({ ...r, side: r.market.sides.find((s) => s.side_index === (below && /\b(?:above|reach|hit)\b/i.test(r.market.question) && !/\(LOW\)/.test(r.market.question) ? 1 : 0)) ?? r.side }));
+    }
     const team = markets.length ? undefined : withoutPlayoffs(parsed.data.q);   // "bills playoffs": their games
     if (team && !asksNothing(team, store.search.cities)) markets = find(team);
     // "ravens and chiefs", "bills or chiefs": no one bet has both, so each one's in turn, who wins first. Kalshi's search did this, Polymarket's found nothing (Dec 31)

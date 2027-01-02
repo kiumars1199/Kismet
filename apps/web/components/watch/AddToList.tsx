@@ -11,7 +11,7 @@ import { cutLine, foundLine, useBetSearch } from "@/components/search/useBetSear
 import { hitPays } from "@/lib/mult";
 import { useCollection } from "@/lib/repo/hooks";
 import { useEntitlements } from "@/lib/entitlements";
-import { betHref } from "@/components/market/drawer";
+import { betHref, opensPage } from "@/components/market/drawer";
 import { WatchStar } from "./WatchStar";
 
 export function AddToList() {
@@ -32,7 +32,7 @@ export function AddToList() {
         <ul className="divide-y divide-border rounded-card border border-border bg-surface">
           {found.map((h) => (
             <li key={`${h.id}|${h.side_index}`} data-testid="add-hit" className="flex min-h-12 items-center justify-between gap-2 py-0.5 pl-4 pr-1.5">
-              <Link href={betHref(h.id, h.side_index, "", params)} scroll={false} className="min-w-0 flex-1 py-2 text-sm leading-snug hover:text-accent-hover">
+              <Link href={betHref(h.id, h.side_index, "", params)} scroll={opensPage(betHref(h.id, h.side_index, ""))} className="min-w-0 flex-1 py-2 text-sm leading-snug hover:text-accent-hover">
                 {h.question}
                 <span className="block text-xs text-muted">{h.outcome}{h.pays ? ` · pays ${hitPays(h)}` : ""}</span>
                 {h.id.startsWith(KALSHI_ID_PREFIX) && <LinkPending late />}

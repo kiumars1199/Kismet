@@ -11,8 +11,11 @@ const ODDS = /(?<![\w.,$])(?:[+\-−–]\d{3,4}|\d{1,2}[c¢]?|0?\.\d{1,2})(?![\w
 /** The rest of what gets typed beside the name: a stake ("$10", "10 dollars"), a payout ("2x", "1.5x") and the site's name. */
 const BESIDE = /(?<![\w.,])(?:\$\d{1,4}(?:\.\d{1,2})?(?![\w.,])|\d{1,4} ?(?:dollars?|bucks)\b|\d{1,2}(?:\.\d{1,2})?x\b|kalshi\b|polymarket\b)/giu;
 
+/** What a number belongs to: "nfl week 18" lost its "18", and "nfl week" is Netflix's stock, NFLX (Jan 2). */
+const NUMBERED = /\b(?:week|wk|game|round|map|set|season|top|formula|ufc|gta) $/i;
+
 /** The search without the odds (and the stake, payout or site name) typed in it. undefined: it holds none, or nothing to search for is left. */
 export function withoutOdds(q: string): string | undefined {
-  const rest = q.replace(BESIDE, " ").replace(ODDS, " ").replace(/\s+/g, " ").trim();
+  const named = q.replace(BESIDE, " ").replace(/\s+/g, " "), rest = named.replace(ODDS, (n, at: number) => (/^\d/.test(n) && NUMBERED.test(named.slice(0, at)) ? n : " ")).replace(/\s+/g, " ").trim();
   return rest !== q.replace(/\s+/g, " ").trim() && searchable(rest) ? rest : undefined;
 }

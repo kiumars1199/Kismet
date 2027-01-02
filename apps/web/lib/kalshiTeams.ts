@@ -115,6 +115,13 @@ export function teamCities(niche: string, text: string): string[] {
   return teams ? [...new Set(teams.map((t) => CITIES[niche]![t.toLowerCase()]!))] : NONE;
 }
 
+const WITH_CITY = Object.values(CITIES).flatMap((teams) => Object.entries(teams).flatMap(([team, cities]) => ["los angeles", "new york", ...cities.split(" ").filter((c) => c.length > 3), cities].map((c) => `${c} ${team}`)));
+const CITY_TEAM = new RegExp(`\\b(?:${[...new Set(WITH_CITY)].sort((a, b) => b.length - a.length).join("|")})\\b`, "gi"), TEAM_ENDS = new RegExp(`\\b(?:${[...new Set(Object.values(CITIES).flatMap((t) => Object.keys(t)))].sort((a, b) => b.length - a.length).join("|")})$`, "i");
+/** "toronto maple leafs senators" -> "maple leafs senators": a team's own city, dropped where the nickname follows it (Jan 2). */
+export const withoutCities = (q: string): string => q.replace(CITY_TEAM, (x) => TEAM_ENDS.exec(x)?.[0] ?? x);
+/** Nicknames of two words. */
+export const TWO_WORD_TEAMS = [...new Set(Object.values(CITIES).flatMap((t) => Object.keys(t)))].filter((t) => t.includes(" "));
+
 /** A city with two teams: Kalshi tells them apart by a letter, "Los Angeles L". */
 const SHARED: Record<string, Record<string, string>> = {
   NBA: { "Los Angeles L": "Lakers", "Los Angeles C": "Clippers" },

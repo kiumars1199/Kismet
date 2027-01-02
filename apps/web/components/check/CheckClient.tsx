@@ -26,6 +26,7 @@ import { chancePct, pricePct } from "@/lib/chance";
 import { effectivePrice, fillText, numberChars, typedNumber } from "@/lib/check/price";
 import { INTL_ONLY, US_OTHER_SIDE, US_SMALL_PRINT, stars } from "@/lib/card";
 import { paysAfterFee } from "@/lib/check/pays";
+import { kalshiMultText } from "@/lib/mult";
 import { gapPts, NOT_A_PICK } from "@/lib/betFigures";
 import { chanceLineText } from "@/lib/chance-line";
 import { LogBetButton } from "@/components/journal/LogBetButton";
@@ -43,6 +44,18 @@ type Found = { kind: "ok"; data: CheckResponse } | { kind: "limit"; ask?: CheckA
 /** What one lookup asks for. Kept with a lookup that never got an answer, so "Try again" can ask the same thing. */
 type CheckAsk = { m?: string; link?: string; side?: 0 | 1 };
 const pts = (e: number) => { const v = Math.round(e * 100); return `${v < 0 ? "−" : v > 0 ? "+" : ""}${Math.abs(v)} ${Math.abs(v) === 1 ? "point" : "points"}`; };
+
+/** Said after "We don't rate this bet" when the tiles beside it show our chance above the price. Never for a bet whose chance IS the
+ *  price (`honest`: no chance of ours is shown), nor under half a point apart. A description of our checks, not advice. */
+export const GAP_NOT_ENOUGH = " Our chance is above the price, but a gap alone isn't enough: a bet has to pass every check we run.";
+export const gapNotEnough = (gap: number | null, honest: boolean): string => (!honest && gap !== null && gap >= 0.005 ? GAP_NOT_ENOUGH : "");
+
+/** The "Pays" tile of one checked bet. Just above 1 (a bet near 100%) it read "1.00x" beside "A $10 bet brings back $10.03" (Jan 2):
+ *  never "1.00x" for a payout above 1, on any venue. Cut, not rounded up. The parlay checker keeps its own text (lib/check/pays). */
+export const paysTile = (x: number, id: string): string => { const t = paysAfterFee(x, id); return x > 1 && t === "1.00x" ? kalshiMultText(x) : t; };   // by the text, not a limit: 1.005 prints as "1.00x" too
+
+/** A gap of under one point, in words, with the decimal the Gap tile shows: 0.006 -> "0.6 points". */
+export const gapWords = (gap: number): string => { const n = Math.round(Math.abs(gap) * 1000) / 10; return `${n} ${n === 1 ? "point" : "points"}`; };
 
 /** No answer came back at all: the phone's connection, nearly always. */
 export const NO_CONNECTION = "Couldn't reach Kismet. Check your connection and try again.";
@@ -485,10 +498,14 @@ export function CheckClient({ limitedNow = false, limitedOut = false, noSession 
   const verdict = useMemo(() => {
     if (!r || !cur || r.error || r.chance === null || r.multiplier === null) return null;
     if (!buyable) return { label: "NOT RATED", good: false, line: "No Polymarket US price right now, so there is nothing to buy at the listed price. We don't rate it." };
-    if (!rated) return { label: "NOT RATED", good: false, line: `${NOT_A_PICK}.${data?.honest ? ` The chance below is what ${cur.base.shown?.basis === "sharp" ? "sharp sportsbooks say" : "the market's price says"}, not a promise.` : ""}` };
+    // Jan 2: "NOT RATED" beside "Our chance 78% · Price 70%" read as a bargain we refused to rate, with no reason. Said plainly: a gap
+    // alone is not enough (lib/betFigures.ts NOT_A_PICK: lower confidence, an unproven topic, or a failed price check).
+    if (!rated) return { label: "NOT RATED", good: false, line: `${NOT_A_PICK}.${gapNotEnough(r.gap, !!data?.honest)}${data?.honest ? ` The chance below is what ${cur.base.shown?.basis === "sharp" ? "sharp sportsbooks say" : "the market's price says"}, not a promise.` : ""}` };
     const st = stars({ roi_pct: (r.chance * r.multiplier - 1) * 100, model_neff: cur.base.n });
     const gp = r.gap === null ? null : Math.round(Math.abs(r.gap) * 100);
-    const pl = (n: number) => `${n} ${n === 1 ? "point" : "points"}`;
+    // Under one point the Gap tile keeps a decimal ("+0.6 pts", lib/betFigures gapPts), and this line rounded it up: "1 point above"
+    // beside "+0.6 pts" (Jan 2). The same number in both.
+    const pl = (n: number) => (r.gap !== null && Math.abs(r.gap) < 0.01 ? gapWords(r.gap) : `${n} ${n === 1 ? "point" : "points"}`);
     // under half a point apart it read "Overpriced … Our chance is 0 points below the price" (Dec 27): said as what it is
     const gapLine = gp === null ? "" : gp === 0 ? GAP_NONE : r.gap! >= 0 ? `Our chance is ${pl(gp)} above the price.` : `Our chance is ${pl(gp)} below the price.`;
     // The label is after the fee, the gap before it (Jan 1): a bet a point under our chance, with a fee of more than a point, read
@@ -659,7 +676,7 @@ export function CheckClient({ limitedNow = false, limitedOut = false, noSession 
                     ? <Stat id="chance" label="Chance" value={chancePct(plain.p)} accent />
                     : <Stat id="chance" label="Our chance" value={chancePct(r.chance)} accent /> /* was "We say" (Jan 1): the line under the tiles calls it "our chance" */}
                   <Stat id="market" label="Price" /* "Kalshi price" was tried (Jan 1): two lines in a tile this wide */ value={r.error || (!buyable && fromMarket) ? "—" : (data.market.id.startsWith(KALSHI_ID_PREFIX) ? kalshiPct : pricePct)(r.marketPct)} /* as its own card prints it */ />
-                  <Stat id="mult" label="Pays" value={r.multiplier === null ? "—" : paysAfterFee(r.multiplier, data.market.id)} />
+                  <Stat id="mult" label="Pays" value={r.multiplier === null ? "—" : paysTile(r.multiplier, data.market.id)} />
                 </dl>
                 {plain && <p data-testid="check-chance-line" className="text-[15px] font-semibold text-text">{chanceLineText(plain)}</p>}
                 {verdict && <p data-testid="check-verdict-line" className="text-[15px] leading-normal text-muted">{verdict.line}</p>}
