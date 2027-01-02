@@ -15,7 +15,7 @@ import { DELETED_COOKIE, ENDED_COOKIE } from "@/lib/auth/ended-cookie";
 import { authDown, holdsSession } from "@/lib/auth/service-down";
 import { fetchThatEnds } from "@/lib/auth/fetch-ends";
 import { hasProductQuery, isTwinPath, routeFor } from "@/lib/static-routes";
-import { lowerCased } from "@/lib/typed-address";
+import { lowerCased, withoutSentenceEnd } from "@/lib/typed-address";
 import { keep, recall, sessionKey } from "@/lib/auth/who-memo";
 
 const COOKIE_OPTIONS = { httpOnly: true, secure: secureCookies(), sameSite: "lax" as const, path: "/" };   // production: always (lib/e2e-mock.ts)
@@ -60,6 +60,12 @@ export async function middleware(req: NextRequest) {
   if (!agentAllowed(req.headers.get("user-agent"), req.nextUrl.pathname)) return new NextResponse("Automated access is not allowed.", { status: 403 });
   const path = req.nextUrl.pathname;
   if (isTwinPath(path)) return new NextResponse("Not found", { status: 404 });   // reached only through a rewrite (T-295)
+  const ended = withoutSentenceEnd(path);   // "/m/6674492." from a chat: the link took the sentence's full stop with it (lib/typed-address.ts)
+  if (ended) {
+    const to = req.nextUrl.clone();
+    to.pathname = ended;
+    return NextResponse.redirect(to, 307);
+  }
   const typed = lowerCased(path);   // "/Pricing": a phone capitalises the first letter typed (lib/typed-address.ts)
   if (typed) {
     const to = req.nextUrl.clone();
