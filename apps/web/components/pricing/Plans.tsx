@@ -299,6 +299,9 @@ export const pageLoaded = (ms = 4_000): Promise<void> => new Promise((done) => {
 /** Under the plan someone chose with "Start trial" before logging in to an account that has had its trial. */
 export const trialUsedNote = (name: string) => `This account has already had its free trial, so checkout didn't open by itself. ${name} starts as a paid plan today.`;
 
+/** Under a plan button tapped with no connection. Nothing was sent, so nothing was charged: it only says what to do. */
+export const CHECKOUT_OFFLINE = "You're offline, so checkout didn't open. Check your connection, then tap again.";
+
 export function PlanButton({ id, annual, ctx, featured, resume = false, left = false, bar = false, label, early = false }: { id: string; annual: boolean; ctx: PlanCtx; featured: boolean; resume?: boolean; /** this plan's checkout was just left: says so under the button */ left?: boolean; bar?: boolean; label?: string; /** the page's scripts have not taken over yet */ early?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [accountHref, setAccountHref] = useState<string | null>(null);
@@ -368,6 +371,11 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, left = f
   // switch to Yearly, next to a price that had never been tried. Switching the period takes it away, with its links.
   const [triedOn, setTriedOn] = useState(annual);
   if (triedOn !== annual) { setTriedOn(annual); setError(""); setAccountHref(null); setLoginHref(null); }
+  useEffect(() => {
+    const online = () => setError((e) => (e === CHECKOUT_OFFLINE ? "" : e));
+    window.addEventListener("online", online);
+    return () => window.removeEventListener("online", online);
+  }, []);
   const anyOpening = useSyncExternalStore(subOpening, () => opening, () => false);
   // Another plan's checkout is opening (Jan 2): "Couldn't start checkout. Try again." stayed under the plan tried first, beside the
   // other one's "Opening checkout…", and if that failed too both cards carried the line. The attempt it spoke of is over.
@@ -460,7 +468,9 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, left = f
     if (res?.status === 401 && !resumed && window.location.pathname !== from) { setOpening(false); mine.current = false; return; }
     if (res?.status === 401 && !resumed) return window.location.assign(signInAgainHref(act === "checkout" ? `${id}_${yearly ? "yearly" : "monthly"}` : null));
     setBusy(false); setOpening(false); mine.current = false;
-    setError(res?.status === 401 ? SIGN_IN_ENDED : body?.error ?? "Couldn't start checkout. Try again.");
+    // No answer at all and the phone says it is offline (Jan 2): "Couldn't start checkout. Try again." sounded like our fault, and a
+    // second try on the same dead connection got the same words. It names the cause; the line goes when the connection is back.
+    setError(res?.status === 401 ? SIGN_IN_ENDED : body?.error ?? (!res && navigator.onLine === false ? CHECKOUT_OFFLINE : "Couldn't start checkout. Try again."));
     // "Log in again" was only words (Jan 1): the way there, and back to this plan, is given with them
     setLoginHref(res?.status === 401 ? signInAgainHref(act === "checkout" ? `${id}_${yearly ? "yearly" : "monthly"}` : null) : null);
     // "You already have a plan… on your Account page" and "Your payment went through…" name a page and gave no way to it (Jan 1)
