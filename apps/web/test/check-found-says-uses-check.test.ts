@@ -9,7 +9,7 @@ describe("the line over the bets found", () => {
     expect(foundText(1)).toBe("1 bet found. Tap it to check it.");
   });
   it("Free with today's check still there: the line says the check covers one", () => {
-    expect(foundText(3, true)).toBe("3 bets found. Today's free check covers one.");
+    expect(foundText(3, true)).toBe("3 bets found. Free checks one bet a day.");
   });
   it("one bet found: nothing to choose between, so nothing to warn about", () => {
     expect(foundText(1, true)).toBe("1 bet found. Tap it to check it.");
