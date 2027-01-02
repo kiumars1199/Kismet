@@ -170,6 +170,13 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
   const unchosen = !stakePicked && neverChosen(profile);
   const usual = unchosen ? DEFAULT_PROFILE.default_stake_usd : profile.default_stake_usd;
   const [error, setError] = useState<string | null>(null);
+  // "You're offline…" goes when the connection is back (Jan 2): it stayed under the heading after reconnecting and followed the person
+  // to the other steps, still telling them to check a connection that was fine. Only that line: a save that failed keeps its own.
+  useEffect(() => {
+    const back = () => setError((e) => (e === OFFLINE_TEXT ? null : e));
+    addEventListener("online", back);
+    return () => removeEventListener("online", back);
+  }, []);
 
   async function finish(skipped: boolean) {
     if (started.current) return;

@@ -34,6 +34,17 @@ describe("Onboarding with no connection", () => {
     expect(screen.queryByText(OFFLINE_TEXT)).toBeNull();
   });
 
+  it("the line goes by itself when the connection is back (Jan 2: it stayed, and followed to the other steps)", async () => {
+    online(false);
+    render(<Onboarding next="/account" />);
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Skip setup" })); });
+    expect(screen.getByRole("alert").textContent).toBe(OFFLINE_TEXT);
+    online(true);
+    await act(async () => { window.dispatchEvent(new Event("online")); });
+    expect(screen.queryByText(OFFLINE_TEXT)).toBeNull();
+    expect(replace).not.toHaveBeenCalled();   // nothing was sent for them: the next tap is theirs
+  });
+
   it("the connection goes while saving: stays, says so, and the button works again", async () => {
     render(<Onboarding next="/account" />);
     const skip = screen.getByRole("button", { name: "Skip setup" }) as HTMLButtonElement;
