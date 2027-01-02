@@ -22,7 +22,8 @@ describe("what a bet pays, just above 1", () => {
   it("everything else as before", () => {
     expect(paysTile(0.99, "m1")).toBe("less than 1x");
     expect(paysTile(1, "m1")).toBe("1.00x");
-    expect(paysTile(1.005, "m1")).toBe("1.00x".replace("1.00", (1.005).toFixed(2)));
+    expect(paysTile(1.005, "m1")).toBe("1.004x");   // 1.005 is stored a hair under, and "1.00x" is what two decimals make of it
+    expect(paysTile(1.006, "m1")).toBe("1.01x");
     expect(paysTile(1.47, "m1")).toBe("1.47x");
     expect(paysTile(20.83, "m1")).toBe("20.8x");
   });

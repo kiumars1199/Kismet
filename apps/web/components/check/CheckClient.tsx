@@ -47,7 +47,7 @@ const pts = (e: number) => { const v = Math.round(e * 100); return `${v < 0 ? "â
 
 /** The "Pays" tile of one checked bet. Just above 1 (a bet near 100%) it read "1.00x" beside "A $10 bet brings back $10.03" (Jan 2):
  *  never "1.00x" for a payout above 1, on any venue. Cut, not rounded up. The parlay checker keeps its own text (lib/check/pays). */
-export const paysTile = (x: number, id: string): string => (x > 1 && x < 1.005 ? kalshiMultText(x) : paysAfterFee(x, id));
+export const paysTile = (x: number, id: string): string => { const t = paysAfterFee(x, id); return x > 1 && t === "1.00x" ? kalshiMultText(x) : t; };   // by the text, not a limit: 1.005 prints as "1.00x" too
 
 /** A gap of under one point, in words, with the decimal the Gap tile shows: 0.006 -> "0.6 points". */
 export const gapWords = (gap: number): string => { const n = Math.round(Math.abs(gap) * 1000) / 10; return `${n} ${n === 1 ? "point" : "points"}`; };
