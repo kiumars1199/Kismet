@@ -14,3 +14,6 @@ export function anyDay(q: string, cities: string[] = [], tz?: string): string | 
   const p = parse(q, { cities, tz }), when = p.chips.filter((c) => c.kind === "time");
   return when.length && p.topics?.length ? when.reduce(removeChip, q).trim() || undefined : undefined;
 }
+
+/** What an empty All bets list offers for "kentucky tonight" or "nfl tonight": the same words for any day. undefined = no day was typed, or nothing but one. */
+export const otherDays = (q = "", tz?: string): string | undefined => (q.trim() ? withoutDay(q, [], tz)?.trim() || anyDay(q, [], tz) : undefined);

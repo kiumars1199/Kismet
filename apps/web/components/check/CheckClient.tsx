@@ -124,7 +124,11 @@ function linkNext(link: string): string {
 /** What a screen reader hears when rows arrive. */
 /** Above the rows a search found. On screen too (Dec 28, five-second review): it was read out only, and a first-time visitor saw a list
  *  under a big "Check" button with nothing saying the rows are what to tap. It stands in the status row, which keeps its height. */
-export const foundText = (n: number) => (n === 1 ? "1 bet found. Tap it to check it." : `${n} bets found. Tap one to check it.`);
+/** `oneCheck`: on Free with today's check not yet used, and two or more of the bets found would use it (Jan 2). The list said "Tap one
+ *  to check it"; a visitor tapped one to look, went Back, tapped the one they meant and met "You've used today's free check." Said
+ *  before the tap, in words that stay true when Kalshi bets are in the list (those open their own page, and use no check). */
+export const foundText = (n: number, oneCheck = false) => (n === 1 ? "1 bet found. Tap it to check it."
+  : oneCheck ? `${n} bets found. Today's free check covers one.` : `${n} bets found. Tap one to check it.`);
 /** How long after the last letter the rows are asked for. Long enough that a word typed at speed asks once. */
 export const TYPING_WAIT_MS = 250;
 /** Read out by a screen reader when the answer arrives. */
@@ -580,7 +584,7 @@ export function CheckClient({ limitedNow = false, limitedOut = false, noSession 
 
       {/* one fixed-height status row so loading never shifts the page */}
       {/* rows that arrive while typing came from no tap: a screen reader hears how many there are (not shown: the rows are the sighted answer) */}
-      <div className="min-h-6 text-[13px] text-muted" role="status" aria-live="polite">{busy || awaitingOpened ? "Looking it up…" : hits.length > 0 && !showing ? <span data-testid="check-found">{foundText(hits.length)}</span>
+      <div className="min-h-6 text-[13px] text-muted" role="status" aria-live="polite">{busy || awaitingOpened ? "Looking it up…" : hits.length > 0 && !showing ? <span data-testid="check-found">{foundText(hits.length, freeKnown && left !== 0 && hits.filter((h) => !h.id.startsWith(KALSHI_ID_PREFIX)).length > 1)}</span>
         /* read out when the answer lands (Dec 27): a screen reader heard "Looking it up…" and then nothing; the result itself is not a live region */
         : showing ? <span className="sr-only" data-testid="check-answer-said">{found?.kind === "limit" ? ANSWER_LIMIT : sideSaid || ANSWER_READY}</span> : ""}</div>
 

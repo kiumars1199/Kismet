@@ -16,7 +16,9 @@ test("the rows are introduced on screen, each ends in a chevron, and nothing mov
   await expect(rows.first()).toBeVisible({ timeout: 30_000 });
   const n = await rows.count();
   const found = page.getByTestId("check-found");
-  await expect(found).toHaveText(n === 1 ? "1 bet found. Tap it to check it." : `${n} bets found. Tap one to check it.`);
+  // signed out is Free's one check a day: when every bet found would use it, the line says so before the tap (Jan 2)
+  await expect(found).toHaveText(n === 1 ? "1 bet found. Tap it to check it." : new RegExp(`^${n} bets found\\. (Tap one to check it|Today's free check covers one)\\.$`));
+  expect((await found.boundingBox())!.height, "one line").toBeLessThanOrEqual(24);
   await expect(found).toBeVisible();
   expect((await found.boundingBox())!.y, "above the rows").toBeLessThan((await rows.first().boundingBox())!.y);
   expect(Math.abs((await freeLine.boundingBox())!.y - y0), "the line above did not move").toBeLessThanOrEqual(1);
