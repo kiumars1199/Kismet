@@ -8,6 +8,11 @@ import { kalshiBase, liveQuotesOn } from "./kalshi-live";
  *  still sells it, only Kismet doesn't list it. `yesPaid`: no winner, and what each Yes contract got (0-1). */
 export interface OverBet { ticker: string; names: readonly [string, string]; result: "yes" | "no" | "none" | "open" | null; yesPaid?: number }
 
+/** The site didn't answer, was too busy, or we ask too often: the bet may well exist. Its page then said "404 This page doesn't exist" (Jan 2). */
+export const NO_ANSWER = "no answer";
+/** Said "no such bet", as opposed to busy (429), refusing or down. */
+export const noSuch = (status: number) => status === 400 || status === 404 || status === 422;
+
 const WAIT_MS = 4_000, MAX_HELD = 500, AGAIN_MS = 60_000;
 const held = new Map<string, { bet: OverBet; until: number }>();
 export const _resetOver = () => held.clear();
@@ -41,16 +46,17 @@ export function overBetOf(ticker: string, m: Record<string, unknown>, event?: Re
 
 async function ask(path: string, key: string): Promise<Record<string, unknown> | null> {
   const res = await fetch(`${kalshiBase()}/${path}`, { cache: "no-store", signal: AbortSignal.timeout(WAIT_MS) });
+  if (!res.ok && !noSuch(res.status)) throw new Error(`Kalshi answered ${res.status}`);
   return res.ok ? ((await res.json()) as Record<string, Record<string, unknown> | undefined>)[key] ?? null : null;
 }
 
-/** What Kalshi says about a bet Kismet doesn't list; null: no such bet, or no answer. `allow`: the caller's rate limit, asked before a real request. */
-export async function overBet(id: string, allow: () => Promise<boolean>, now = Date.now()): Promise<OverBet | null> {
+/** What Kalshi says about a bet Kismet doesn't list; null: no such bet. `allow`: the caller's rate limit, asked before a real request. */
+export async function overBet(id: string, allow: () => Promise<boolean>, now = Date.now()): Promise<OverBet | typeof NO_ANSWER | null> {
   const ticker = id.slice(KALSHI_ID_PREFIX.length);
   if (!id.startsWith(KALSHI_ID_PREFIX) || !/^\w[\w.-]{0,79}$/.test(ticker) || !liveQuotesOn()) return null;
   const hit = held.get(ticker);
   if (hit && hit.until > now) return hit.bet;
-  if (!(await allow())) return null;
+  if (!(await allow())) return NO_ANSWER;
   try {
     const market = await ask(`markets/${encodeURIComponent(ticker)}`, "market");
     // by the ticker Kalshi gives: it can't be read from the bet's own (a player's points end in two parts, "-CHITJONES30-10")
@@ -61,5 +67,5 @@ export async function overBet(id: string, allow: () => Promise<boolean>, now = D
       held.set(ticker, { bet, until: bet.result === null || bet.result === "open" || !event ? now + AGAIN_MS : Infinity });   // a final result never changes; without the event its name is Kalshi's short one: ask again
     }
     return bet;
-  } catch { return null; }
+  } catch { return NO_ANSWER; }
 }
