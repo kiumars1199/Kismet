@@ -48,6 +48,14 @@ it("a fault on our server is not blamed on the person's connection (Jan 2)", asy
   }
 });
 
+it("an answer that is not a server fault (a 403 page in the way) keeps the words it had", async () => {
+  vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response("<html>Forbidden</html>", { status: 403 }))));
+  render(<LoginForm mode="signup" next="/" />);
+  fill();
+  fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+  await waitFor(() => expect(screen.getByRole("alert").textContent).toBe(SIGNUP_FAILED));
+});
+
 // "Check your email" (Dec 24): one button to the inbox when the address says where it is.
 const signUpAs = async (email: string) => {
   vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response("{}", { status: 200 }))));

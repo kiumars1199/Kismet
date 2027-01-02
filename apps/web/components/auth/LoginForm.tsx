@@ -52,7 +52,8 @@ const post = (url: string, body: unknown) =>
 export const OUR_SIDE = "Something went wrong on our side. Try again in a moment.";
 const errorOf = async (res: Response | null, fallback: string) =>
   ((await res?.json().catch(() => null)) as { error?: string } | null)?.error
-  ?? (res ? fallback.replace("Check your connection and try again.", OUR_SIDE) : fallback);   // no answer at all: the connection is the likely cause
+  // only a 5xx: no answer at all, an answer cut off half-way, or some other page in the way (403, 429) keeps the words it had
+  ?? (res && res.status >= 500 ? fallback.replace("Check your connection and try again.", OUR_SIDE) : fallback);
 
 /** Under "Wrong email or password.": for an account made with an email link or with Google, which has no password to get right. */
 export const NO_PASSWORD_YET = "Signed up with an email link or Google? Then there's no password to type.";
