@@ -77,7 +77,7 @@ export default async function Page() {
   const [{ free_delay_min: delay, free_rows: freeRows }, ctx] = await Promise.all([getSettings(), planCtx()]);   // Free delay from site settings, the one place it is set
   const member = !ctx.demo && ctx.signedIn && ctx.tier !== "free";   // the same rule as hasPaidPlan in Plans.tsx (a client file: not callable here)
   // T-290: the test result never stands alone; no engine output yet → no line (the page still sells the plans)
-  const [res, games] = await Promise.all([getResults().catch(() => null), getKalshiRecord().catch(() => undefined)]);
+  const [res, games] = await Promise.all([getResults().catch(() => null), getKalshiRecord()]);
   const proof = res ? siteProof({ backtest: res.backtest, ledger: res.ledgerSummary, since: res.ledgerSince }) : null;
   const faq = withLiveHitRate(pricingFaq(delay), hitRateLive(res?.ledgerSummary));
   // nothing settled yet: the live line itself ("starts with the first logged bet"), never the backtest
