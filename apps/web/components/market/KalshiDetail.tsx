@@ -43,7 +43,7 @@ export function KalshiDetail({ m, sideIndex, nowS, openS, zone }: { m: Market; s
       <header className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 flex-col gap-1">
         <h1 data-slot="title" className="text-xl font-bold leading-tight text-text">{kalshiTitle(m.question, s.outcome)}</h1>
-        <p className="text-sm text-muted">{kalshiSideText(m.question, s.outcome) === s.outcome ? `${sideLabel(s)} · ` : ""}{over ? (timeIsStart(m) ? "Started" : "Closed") : timeIsStart(m) ? "Starts" : "Closes"} {gameTime(m.closes_at, nowS * 1000, zone, true)}</p>
+        <p className="text-sm text-muted">{kalshiSideText(m.question, s.outcome) === s.outcome ? `${sideLabel(s)} · ` : ""}{started || (over && timeIsStart(m)) ? "Started" : over ? "Closed" : timeIsStart(m) ? "Starts" : "Closes"} {gameTime(started ? m.starts_at! : m.closes_at, nowS * 1000, zone, true)}</p>
         </div>
         {!over && <span className="-mr-3 -mt-2 flex-none"><WatchStar key={s.side_index} marketId={m.id} side={s.side_index} market={m} /></span>}
       </header>
