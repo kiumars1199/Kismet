@@ -72,7 +72,6 @@ const BOWLS = /(?<!\b(?:super|pro) ?)\b(?:(?:college )?bowl (?:games?|season)|co
 const ONE_BOWL = new RegExp(`\\b${BOWL_NAMES}\\b`, "g");
 /** "nfc championship", "afc title game": Kalshi writes "National Football Conference Champion". */
 const CONFERENCE = /\b([an]fc) (?:championships?|title)(?: game)?\b/g;
-/** "chiefs win total", "chiefs season wins", "chiefs over 10.5 wins": the bets on a team's wins in a season, not its next game or that game's total (Dec 27). */
 const SO_MANY_WINS = /\b((?:over|under|at least|o|u) ?\d{1,3}(?:\.\d)?|\d{1,3}(?:\.\d|\+))\s+wins\b/gi;
 /** "arsenal to win the premier league", "premier league winner", "who will win the epl": the bet on the league, "English Premier League Winner?". Its games came first (Dec 31). */
 const LEAGUES = "epl|(?:english )?premier league|la liga|bundesliga|serie a|ligue 1|eredivisie|mls";
