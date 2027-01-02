@@ -9,7 +9,7 @@ const inbox = async (page: Page, email: string) =>
 
 test("Back to the reset page after the password was saved says 'Password changed', not an empty form", async ({ page }) => {
   test.setTimeout(240_000);
-  const email = `rback-${Date.now()}@example.com`;
+  const email = `rback-${Date.now()}.a.very.long.first.name.and.surname@alongcompanynameexample.com`;
   await page.goto("/signup");
   await page.waitForLoadState("networkidle");
   await page.getByLabel("Email", { exact: true }).fill(email);
@@ -29,6 +29,7 @@ test("Back to the reset page after the password was saved says 'Password changed
   await page.goto((await inbox(page, email))!);
   await expect(page).toHaveURL(/\/reset-password$/);
   await page.waitForLoadState("networkidle");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), "a long address stays on the screen").toBeLessThanOrEqual(0);
   await page.getByLabel("New password").fill(NEW_PASS);
   await page.getByRole("button", { name: "Save new password" }).click();
   await expect(page.getByRole("heading", { name: "Password changed" })).toBeVisible({ timeout: 30_000 });
