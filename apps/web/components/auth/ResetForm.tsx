@@ -7,12 +7,15 @@ import { btnPrimary, input } from "@/components/kit";
 import { fetchEnds } from "@/lib/fetchEnds";
 import { takeResetNext } from "@/lib/auth/reset-next";
 
-/** Set in this tab when the new password is saved. Back to this page brings the form as it first arrived, empty and live, though the
- *  link behind it is spent: it read as if the change had not happened, and saving again answered "Open the reset link from your email
- *  again." (Jan 2). A form that finds this asks the server for the page as it is now ("Password changed"). */
-export const RESET_SAVED_KEY = "kismet:reset-saved";
-const saved = { mark() { try { sessionStorage.setItem(RESET_SAVED_KEY, "1"); } catch { /* storage off: the old behaviour */ } },
-  take() { try { const was = sessionStorage.getItem(RESET_SAVED_KEY) === "1"; sessionStorage.removeItem(RESET_SAVED_KEY); return was; } catch { return false; } } };
+/** True from the moment the new password is saved, for as long as this page's scripts live. Back to this page (from Today, reached by a
+ *  tap inside the app) brings the form as it first arrived, empty and live, though the link behind it is spent: it read as if the
+ *  change had not happened, and saving again answered "Open the reset link from your email again." (Jan 2). A form that finds this
+ *  asks the server for the page as it is now ("Password changed"). Kept in memory, not in the tab's storage (review, Jan 2): a new
+ *  reset link opens the page afresh, scripts and all, so its form never finds an old mark and is never taken away mid-typing. */
+let savedHere = false;
+const saved = { mark() { savedHere = true; }, take() { const was = savedHere; savedHere = false; return was; } };
+/** For tests: as if the page's scripts had just arrived. */
+export const forgetResetSaved = () => { savedHere = false; };
 
 export function ResetForm({ email }: { email?: string | null } = {}) {
   const [password, setPassword] = useState("");
@@ -22,7 +25,7 @@ export function ResetForm({ email }: { email?: string | null } = {}) {
   // Where they were headed when they tapped "Forgot password?" in this browser (lib/auth/reset-next.ts): offered first, with Today beside it.
   const [next, setNext] = useState<string | null>(null);
   const id = useId();
-  // A form that came back with Back after the save (see RESET_SAVED_KEY). While the server is asked, it already says what happened;
+  // A form that came back with Back after the save (see savedHere). While the server is asked, it already says what happened;
   // a new reset link opened later in this tab gets its form once the answer is in.
   const router = useRouter();
   const [asking, ask] = useTransition();
@@ -40,8 +43,16 @@ export function ResetForm({ email }: { email?: string | null } = {}) {
   // Until then it is a plain button, so an early tap does nothing and the password stays.
   const [ready, setReady] = useState(false);
 
+  // Two taps in the same instant both got here before the button could be switched off: two saves were sent, and the second, refused
+  // because the link was spent by the first, could answer last and put an error over "Password changed" (Jan 2).
+  const sending = useRef(false);
   async function save(e: FormEvent) {
     e.preventDefault();
+    if (sending.current) return;
+    sending.current = true;
+    try { await send(); } finally { sending.current = false; }
+  }
+  async function send() {
     setState("busy");
     setError("");
     const res = await fetchEnds("/api/auth/password/update", {
