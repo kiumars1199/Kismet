@@ -4,7 +4,7 @@
 // "barcelna" finds Barcelona while exact searches ("texans") never pick up look-alikes ("texas").
 // A pasted Polymarket URL or event slug matches `slug`. Aliases are expanded by the parser (lib/search/parse.ts).
 import { TAXONOMY, topicsOf } from "@/lib/taxonomy";
-import { collegeWords } from "@/lib/collegeTeams";
+import { collegeWords, otherSchool } from "@/lib/collegeTeams";
 import { leagueWords } from "@/lib/kalshiLeagues";
 import { gameCode, kalshiGameKey, kalshiSearchRank } from "@/lib/kalshiGame";
 import { KALSHI_ID_PREFIX } from "@/lib/kalshiId";
@@ -187,6 +187,9 @@ export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string,
         const past = placed.reduce((top, [, s]) => Math.max(top, s), 0);
         placed.forEach((p, i) => { if (teams[i]) p[1] += past; });
       }
+      // "alabama" began with Alabama State's game and "oregon" can with Oregon State's (Jan 2; Check a bet and the parlay builder since Jan 1)
+      const other = otherSchool(q);
+      if (other) placed.forEach((p, i) => { if (other(markets[res[i]!.doc]!)) p[1] /= 1_000; });
       return new Map(placed);
     },
     has(typed) {

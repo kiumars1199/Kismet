@@ -631,6 +631,15 @@ export function parse(q: string, ctx: ParseCtx = {}): ParsedQuery {
     addTopic(p, "sports");
     p.chips.push({ kind: "topic", label: "Sports", raw: games[0] });
   }
+  // "who wins tonight" began with "both teams to score" (Jan 2): the winners of that day's games, in any sport or the one named
+  const wins = p.closes && !p.text.length && !p.marketTypes && !p.periods && (p.topics ?? []).every((t) => t.startsWith("sports")) ? /\bwho(?:['’]?s| is| will)?(?: going to| gonna)? win(?:s|ning)?\b/i.exec(raw) : null;
+  if (wins) {
+    if (!p.topics) addTopic(p, "sports");
+    addType(p, "moneyline");
+    p.chips.push({ kind: "type", label: "Who wins", raw: wins[0] });
+  }
+  // no sport and no team named: the games people trade most first, not a game-award vote that ends that night
+  if (wins && !p.sort && p.topics?.length === 1 && p.topics[0] === "sports") p.sort = { key: "volume", dir: "desc" };
   // A company is a word of the title, not a topic: "nvidia stock" listed every company's, and "nvidia" none, with 84 bets that name it (Dec 31)
   if (p.topics) for (const x of p.chips) {
     const id = x.kind === "topic" && Object.keys(COMPANY).find((k) => COMPANY[k] === x.label);

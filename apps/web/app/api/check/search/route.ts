@@ -11,6 +11,7 @@ import { onlySport, teamPlays, typedSides, winnersAsked, winnersFirst, winsGame 
 import { eachOf, inTurns, severalAsked } from "@/lib/check/several";
 import { polyTeamRows, TEAM_BETS, TEAM_POOL } from "@/lib/check/odds";
 import { shortNames } from "@/lib/kalshiTeams";
+import { anyGame, favorites, mostTraded } from "@/lib/search/anyGame";
 import { otherSchoolsLast } from "@/lib/collegeTeams";
 import { withoutPlayoffs } from "@/lib/check/without-number";
 import { fullTeams, ownWordsFirst, PHRASE_POOL, phraseFirst } from "@/lib/check/phrase-first";
@@ -69,11 +70,12 @@ export async function GET(req: Request): Promise<Response> {
         const wins = apply(store, { ...FilterState.parse({ q, tz, ...TEAM_BETS }), page_size: PHRASE_POOL }, undefined, undefined, { quick: true }).rows.filter(winsGame);
         found.rows = [...wins, ...found.rows.filter((r) => !wins.some((w) => w.market === r.market))];
       }
+      const games = anyGame(read(q)) ? apply(store, { ...FilterState.parse({ q, tz, ...TEAM_BETS }), page_size: TEAM_POOL }, undefined, undefined, { quick: true }).rows.filter(winsGame) : [];
       const title = (r: (typeof found.rows)[number]) => [r.market.question, r.market.event ?? "", fullTitle(r.market, r.side), fullTeams(r.market), ...shortNames(r.market.event ?? "")].join(" | ");   // "sixers" is the 76ers too, not only cricket's Sydney Sixers
       // as typed, and as read: "man u" is "manchester united", and Manchester City against Leeds United holds both words; "ohio st" is Ohio State, not Ohio against North Dakota State
       const lead = own(phraseFirst(phraseFirst(ownWordsFirst(winnersFirst(found.rows, q, read), asRead, title), asRead, title), q, title)).slice(0, 4);
       const teams = polyTeamRows(read(q), () => apply(store, { ...FilterState.parse({ q, tz, ...TEAM_BETS }), page_size: TEAM_POOL }, undefined, undefined, { quick: true }).rows);
-      const page = { rows: (teams ?? typedSides(lead, q, read)).slice(0, 4) };
+      const page = { rows: (games.length ? favorites(mostTraded(games, (m) => m.event_id)) : teams ?? typedSides(lead, q, read)).slice(0, 4) };
       const poly = page.rows.map(hit);
       // a Kalshi bet's page needs an account: signed out, the bets that can be checked right here come first, with one place kept for Kalshi (mergeHits)
       return parsed.data.kalshi === "first" ? [...kalshi, ...poly]   // both sites' in full: a parlay's bets are all from one, so neither may push the other out
