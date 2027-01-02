@@ -7,8 +7,8 @@ import { PricingClose } from "@/components/pricing/PricingClose";
 import { planBodies } from "@/components/pricing/plan-copy";
 import { Faq } from "@/components/pricing/Faq";
 import { ProofLine } from "@/components/results/ProofLine";
-import { getResults } from "@/lib/data/top";
-import { HIT_RATE_VS_PROFIT, sameForEveryone, hitRateLive, proofSummary, siteProof, withLiveHitRate } from "@/lib/proof";
+import { getKalshiRecord, getResults } from "@/lib/data/top";
+import { HIT_RATE_VS_PROFIT, kalshiGamesLine, sameForEveryone, hitRateLive, proofSummary, siteProof, withLiveHitRate } from "@/lib/proof";
 import { planCtx } from "@/lib/billing/planCtx";
 import { ACCOUNT_VIA_LOGIN } from "@/lib/auth/public-paths";
 import { authEnabled } from "@/lib/auth/server";
@@ -77,11 +77,14 @@ export default async function Page() {
   const [{ free_delay_min: delay, free_rows: freeRows }, ctx] = await Promise.all([getSettings(), planCtx()]);   // Free delay from site settings, the one place it is set
   const member = !ctx.demo && ctx.signedIn && ctx.tier !== "free";   // the same rule as hasPaidPlan in Plans.tsx (a client file: not callable here)
   // T-290: the test result never stands alone; no engine output yet → no line (the page still sells the plans)
-  const res = await getResults().catch(() => null);
+  const [res, games] = await Promise.all([getResults().catch(() => null), getKalshiRecord().catch(() => undefined)]);
   const proof = res ? siteProof({ backtest: res.backtest, ledger: res.ledgerSummary, since: res.ledgerSince }) : null;
   const faq = withLiveHitRate(pricingFaq(delay), hitRateLive(res?.ledgerSummary));
   // nothing settled yet: the live line itself ("starts with the first logged bet"), never the backtest
   const summary = proofSummary({ ledger: res?.ledgerSummary }) ?? proof?.live ?? null;
+  // Jan 2: with no Polymarket bet settled yet this page said "Live record: starts with the first logged bet", one tap from a Results
+  // page showing dozens of graded Kalshi games: it read as "no record". Those games are the record then, in Results' own words.
+  const gamesLine = (proof?.settled ?? 0) === 0 ? kalshiGamesLine(games) : null;
   const none = noPicks(res?.meta);
   return (
     <article className="group/pricing relative mx-auto flex max-w-6xl flex-col gap-8 pb-8 md:gap-14">
@@ -106,10 +109,12 @@ export default async function Page() {
         {proof && summary ? (
           <details data-testid="proof-details" className="group text-[15px] leading-relaxed text-soft">
             <summary className="flex min-h-11 cursor-pointer items-center gap-2 py-1 marker:content-none [&::-webkit-details-marker]:hidden">
-              <span data-testid="proof-summary" className="min-w-0 flex-1">{summary}</span>
+              <span data-testid="proof-summary" className="min-w-0 flex-1">{gamesLine ?? summary}</span>
               <svg data-testid="proof-chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="flex-none text-accent-hover transition-transform group-open:rotate-180"><path d="m6 9 6 6 6-6" /></svg>
               <span className="sr-only">Show the full live record</span>
             </summary>
+            {/* the games are on Results; the line below is the other record, which has its own start */}
+            {gamesLine && <p data-testid="proof-games" className="text-[15px] leading-relaxed text-soft"><Link href="/results" className="inline-flex min-h-11 items-center text-accent-hover underline-offset-4 hover:underline">See every game</Link><span className="block">Polymarket bets are a separate record:</span></p>}
             <ProofLine p={proof} className="pb-2 text-[15px] leading-relaxed text-soft" />
           </details>
         ) : null}
