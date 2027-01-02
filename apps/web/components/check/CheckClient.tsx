@@ -3,6 +3,7 @@
 // Only the first lookup calls /api/check (it counts toward Free's daily check); edits recompute here with the same
 // pure function the server used (lib/check/compute.ts), so nothing waits on the network.
 import { SHORT_WORDS } from "@/lib/check/copy";
+import { startedText } from "@/lib/check/started-link";
 import { eventLineOver } from "@/lib/format";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -40,7 +41,7 @@ import { fetchTwice } from "@/lib/ask";
 import { fetchEnds } from "@/lib/fetchEnds";
 
 const openHref = (h: CheckHit) => `/m/${encodeURIComponent(h.id)}?side=${h.side_index}`;
-type Found = { kind: "ok"; data: CheckResponse } | { kind: "limit"; ask?: CheckAsk } | { kind: "missing" } | { kind: "error"; text: string; anyDay?: string; again?: CheckAsk; pasted?: boolean; nth?: number } | null;
+type Found = { kind: "ok"; data: CheckResponse } | { kind: "limit"; ask?: CheckAsk } | { kind: "missing"; text?: string } | { kind: "error"; text: string; anyDay?: string; again?: CheckAsk; pasted?: boolean; nth?: number } | null;
 /** What one lookup asks for. Kept with a lookup that never got an answer, so "Try again" can ask the same thing. */
 type CheckAsk = { m?: string; link?: string; side?: 0 | 1 };
 const pts = (e: number) => { const v = Math.round(e * 100); return `${v < 0 ? "−" : v > 0 ? "+" : ""}${Math.abs(v)} ${Math.abs(v) === 1 ? "point" : "points"}`; };
@@ -215,8 +216,8 @@ export function CheckClient({ limitedNow = false, limitedOut = false, noSession 
     try {
       const r = await fetchEnds("/api/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, stake: DEFAULT_STAKE }) });
       // An answer whose body is never read stays open in the browser (seen Dec 24: the daily-limit answer held its request for as long as the
-      // page lived). These three don't need the body: let it go.
-      if (!r.ok || old()) void r.body?.cancel().catch(() => undefined);
+      // page lived). These don't need the body: let it go. A pasted link's 404 does: it says when the game has started.
+      if ((!r.ok && !(r.status === 404 && body.link)) || old()) void r.body?.cancel().catch(() => undefined);
       if (old()) {
         // The person moved on before this answer came (Back while "Looking it up…"), but the check was still used (Dec 28, interruption
         // review): the page went on saying "1 check a day" and the next bet tapped met the limit unannounced. How many are left is about
@@ -231,7 +232,10 @@ export function CheckClient({ limitedNow = false, limitedOut = false, noSession 
       }
       if (tooFast(r)) return setFound({ kind: "error", text: TOO_FAST, again: body.m ? body : undefined, pasted, nth: mine });   // with "Try again", as when the connection fails
       if (r.status === 429) { setLeft(0); if (known.current) keepLeft(0, who.current); else owed.current = { n: 0 }; return setFound({ kind: "limit", ask: body }); }
-      if (r.status === 404) return setFound({ kind: "missing" });
+      if (r.status === 404) {
+        const text = body.link ? await startedText(r) : undefined;
+        return old() ? undefined : setFound({ kind: "missing", text });
+      }
       // with "Try again" for a bet opened by its address (Jan 1): the message said to try again and there was nothing to tap, the
       // rows it was picked from were gone, and Check with the empty box only asked for a team
       if (!r.ok) return setFound({ kind: "error", text: refusedText(r.status) ?? "Something went wrong. Try again in a moment.", ...(r.status >= 500 && body.m ? { again: body, pasted, nth: mine } : {}) });
@@ -621,7 +625,7 @@ export function CheckClient({ limitedNow = false, limitedOut = false, noSession 
       {!busy && hits.length === 0 && text && found === null && null}
 
       {found?.kind === "missing" && (
-        <p data-testid="check-missing" data-check-answer tabIndex={-1} role="alert" style={deepLink ? { minHeight: "var(--miss-h)" } : undefined} className="scroll-mt-3 rounded-card border border-border bg-surface p-4 text-sm text-soft">We couldn&apos;t find an open bet at that link. Try searching by words above.</p>
+        <p data-testid="check-missing" data-check-answer tabIndex={-1} role="alert" style={deepLink ? { minHeight: "var(--miss-h)" } : undefined} className="scroll-mt-3 rounded-card border border-border bg-surface p-4 text-sm text-soft">{found.text ?? "We couldn't find an open bet at that link. Try searching by words above."}</p>
       )}
       {/* announced (Dec 25): these two answers were plain text, so a screen reader heard nothing after a tap on Check that failed */}
       {/* keyed by the attempt: "Try again" failing again shows the same words, and an alert whose words did not change is not read out twice */}
