@@ -253,4 +253,8 @@ body:has(> [data-testid="opening"]) footer { display: none; }
 }
 @media (max-width: 349px) {
   .compare-fit th, .compare-fit td { hyphens: auto; }   /* the smallest phones: a long word breaks with a hyphen, not mid-letter */
+  /* …and a price never breaks at all (Jan 2: at 320 px "$119.99/yr" was one pixel wider than its column and read "$119.99/y" / "r").
+     The heading cells give up 2 px of padding a side, which is the room it needs; the price goes on a line of its own. */
+  .compare-fit thead th { padding-left: 3px; padding-right: 3px; }
+  .compare-fit thead th [data-price] { white-space: nowrap; hyphens: manual; }
 }
