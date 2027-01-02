@@ -7,6 +7,7 @@ import Link from "next/link";
 import { ComboClient } from "@/components/check/ComboClient";
 import { getMe } from "@/lib/auth/server";
 import { canBeta } from "@/lib/beta";
+import { kalshiDataEnabled } from "@/lib/kalshiCombo";
 import { reservedLegs } from "@/lib/check/comboLegs";
 import { COMBOS_PAGE_FREE_PRO } from "@/lib/check/copy";
 import { pausedResponse } from "@/lib/account/pause";
@@ -25,12 +26,15 @@ async function firstBets(me: Awaited<ReturnType<typeof getMe>>): Promise<ParlayB
   try {
     if (!canBeta(me, "combos") || pausedResponse(me)) return [];
     // The same list for everyone on the plan, so every server shares it: a fresh one answers without loading the bet data
+    let own: ParlayBet[] | undefined;   // this server's, made without Kalshi's list: shown, but not kept for everyone (Jan 2)
     const bets = await sharedFlag(`parlay-bets:${me.tier}`, async () => {
       preloadKalshi();
       const store = await getStoreFor(me.tier);
       const ks = await getKalshiHomeStore(store).catch(() => undefined);   // Kalshi games first (Marc, Dec 8: Kalshi is the main platform)
-      return parlayBets(store, undefined, ks);
-    });
+      const made = parlayBets(store, undefined, ks);
+      if (!ks && kalshiDataEnabled()) { own = made; throw new Error("no Kalshi data"); }
+      return made;
+    }).catch((e: unknown) => { if (own) return own; throw e; });
     return await parlayAtLivePrices(bets, { sorted: true });
   } catch {
     return [];
