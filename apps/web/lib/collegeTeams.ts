@@ -23,7 +23,7 @@ const SCHOOLS: Record<string, string> = {
   "notre dame": "nd irish", uconn: "connecticut huskies", connecticut: "uconn huskies", "james madison": "jmu dukes", "boise state": "bsu", "san diego state": "sdsu aztecs", unlv: "rebels",
   "fresno state": "bulldogs", tulane: "green wave", memphis: "", navy: "midshipmen", army: "west point", "south florida": "usf", "north texas": "unt mean", utsa: "roadrunners",
   "east carolina": "ecu", "appalachian state": "app", "miami (oh)": "redhawks", "washington state": "wsu cougars", "oregon state": "osu beavers", gonzaga: "zags bulldogs",
-  villanova: "nova wildcats", creighton: "bluejays", marquette: "", georgetown: "hoyas", "st john's": "johnnies", xavier: "musketeers", butler: "bulldogs", providence: "friars",
+  villanova: "nova wildcats", creighton: "bluejays", marquette: "", georgetown: "hoyas", "st john's": "johnnies", xavier: "musketeers", butler: "bulldogs", providence: "friars", penn: "", ohio: "",
 };
 const NONE: string[] = [];
 const norm = (s: string) => s.toLowerCase().trim().replace(/ st\.?$/, " state").replace(/^st\. /, "st ");
@@ -38,7 +38,8 @@ export function collegeWords(ticker: string, title: string, label = ""): string[
 
 /** What follows a school's name in another school's: "Georgia Tech", "Georgia State", "Alabama A&M", "Arkansas-Pine Bluff". A nickname is none of these. */
 const ANOTHER = /^(?:state|st|tech|southern|northern|eastern|western|central|a&m|am|valley|college|christian|baptist|commonwealth|martin|chicago|atlantic|international|gulf|pine|lafayette|monroe|corpus|arlington|rio|san|santa|riverside|davis|irvine|upstate|asheville|greensboro|wilmington|charlotte|omaha|kansas|little|fort|ohio|oh)$/;
-const COLLEGE = new Set(["cfb", "ncaab", "cbb", "ncaaw"]);
+/** The college leagues, as a bet's `niche`. */
+export const COLLEGE = new Set(["cfb", "ncaab", "cbb", "ncaaw"]);
 /** "georgia" began with West Georgia's game while Georgia had a bowl to play (Jan 1). `rows` with the college games of other schools that only share the word last;
  *  everything else keeps its order, so "washington" still has the Commanders. Typed text that is no school's name changes nothing. */
 export function otherSchoolsLast<R extends { market: { niche: string; event: string | null } }>(rows: readonly R[], typed: string): R[] {
@@ -50,6 +51,7 @@ export function otherSchoolsLast<R extends { market: { niche: string; event: str
 /** Is this college game only another school's? undefined: the text typed is no school's name. */
 export function otherSchool(typed: string): ((m: { niche: string; event: string | null }) => boolean) | undefined {
   const school = norm(typed);
+  if (school === "unc") return (m) => COLLEGE.has(m.niche) && !!m.event && /\bunc /i.test(m.event) && !/\bnorth carolina\b(?! (?:st|a&t|central)\b)/i.test(m.event);   // began with UNC Asheville (Jan 2)
   if (!(school in SCHOOLS)) return undefined;
   return (m) => {
     if (!COLLEGE.has(m.niche) || !m.event) return false;
@@ -57,4 +59,17 @@ export function otherSchool(typed: string): ((m: { niche: string; event: string 
     if (!names.some((n) => ` ${n}`.includes(` ${school}`))) return false;   // found by another word, a nickname say
     return !names.some((n) => n === school || (n.startsWith(school) && /^[\s-]/.test(n.slice(school.length)) && !ANOTHER.test(n.slice(school.length + 1).split(/[\s.-]/)[0]!)));
   };
+}
+
+/** "penn state", "ohio st tonight", "texas tech": the word before State or Tech and that word itself. Not "uconn st johns": "st" counts only where a name can end. */
+const TWO_WORDS = /\b([a-z]{2,}) (state|tech|st\.?(?=$| (?:vs|at|ml|moneyline|spread|total|over|under|game|tonight|today|tomorrow)\b| [-+]?\d))/g;
+const plainSchool = (s: string) => s.toLowerCase().replace(/\bnorth carolina (?=st)/g, "nc ").replace(/\bst\./g, "state");
+/** Does this college bet name no such school? "penn state" found Penn against Michigan St., "ohio state" Ohio against North Dakota St. and "texas state"
+ *  TCU (Texas Christian) against Arizona St.: both words are there, of two teams (Jan 2). undefined: no such school typed. `text`: all the bet's words. */
+export function missesSchool(typed: string): ((text: string) => boolean) | undefined {
+  const asked = [...plainSchool(typed).matchAll(TWO_WORDS)].flatMap(([, w, kind]) => (/^(?:vs|at|and|or|the|in|a)$/.test(w!) ? [] : [[w!, kind === "tech" ? "tech" : "state"] as const]));
+  if (!asked.length) return undefined;
+  // "okla state", "miss state": the start of the name will do. LSU is Louisiana State
+  const has = asked.map(([w, kind]) => new RegExp(`\\b${w}[a-z]*[ -]${kind === "state" ? "(?:state|st)" : kind}\\b${`${w} ${kind}` === "louisiana state" ? "|\\blsu\\b" : ""}`));
+  return (text) => { const t = plainSchool(text); return !has.every((h) => h.test(t)); };
 }
