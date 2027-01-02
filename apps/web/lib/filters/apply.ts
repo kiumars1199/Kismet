@@ -2,6 +2,7 @@
 // Missing fields (volume_24h, created_at, competitive, ...) count as "no value": a min/max filter on them
 // excludes the row and sorting puts them last in either direction. Values are never invented.
 import { PART_WINNER } from "@/lib/partWinner";
+import { cityPlace, clubWins, TEAM_CITY } from "@/lib/search/leads";
 import { edgeAtShownPrice, ladder, ladderOn } from "@/lib/data/edge";
 import type { Store } from "@/lib/data/store";
 import { parse, toFilterState, type Chip, type ParsedQuery } from "@/lib/search/parse";
@@ -236,6 +237,9 @@ export function homeOrder(f: FilterState, us = f.us): (a: Row, b: Row) => number
   return withSportsFirst(winnersFirstOn(f) ? (a, b) => Number(isKalshiWinner(b.market, b.side)) - Number(isKalshiWinner(a.market, a.side)) || chance(a, b) : chance, sportsFirstOn(f));
 }
 
+/** A name, and nothing about the kind of bet, its side, payout or chance: who wins is what it asks for first. */
+const onlyNamed = (p: ParsedQuery): boolean => p.text.length > 0 && (!p.marketTypes || p.marketTypes.join() === "moneyline") && !p.periods && !p.side && !p.pays && !p.chance && !p.price;
+
 function groupByEvent(rows: Row[], flagIds?: Map<string, unknown>): Group[] {
   const groups = new Map<string, Group>();
   for (const r of rows) {
@@ -370,6 +374,9 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
   const odds = f0.side === "best" && (f.side === "favorite" || f.side === "underdog");
   const asked = sideTyped && (honest || f.view === "markets") && f0.q && (f.side === "best" || odds)
     ? sideTyped(f0.q, plan?.parsed?.text.join(" ") ?? "", odds ? list.filter((m) => m.market_type === "moneyline" && (!hits || hits.has(m.id)) && (!f.topics || f.topics.some((id) => topicsOf(m).has(id)))) : list, (s) => parse(s, { cities: store.search.cities, tz: f0.tz ?? US_EAST }), (m) => honestBetOk(m, nowFor(store))) : undefined;
+  // "barca": "Will FC Barcelona win" stood on its No, at 19% a long shot, so the club's own bet was not listed at all (Jan 2). The club typed, to win
+  const bareName = asked === undefined && sideTyped && f.side === "best" && plan?.parsed && onlyNamed(plan.parsed) ? plan.parsed.text.join(" ") : "";
+  const club = bareName ? list.reduce<number>((top, m) => (top === 2 || (hits && !hits.has(m.id)) ? top : Math.max(top, clubWins(m, bareName))), 0) : 0;
   const marks = (numbers ? numbers.count : list.length) + 1;
   let ladder1 = 0;
   type Seen = Map<string | number, Uint8Array>;
@@ -402,7 +409,7 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
     if (tier !== "all" && ((m.tier ?? "best") !== tier || (tier === "best" && !edgeAtShownPrice(m)))) mask |= TIER;
     if (quick && mask) continue;   // not listed, and nothing is counted
 
-    const said = asked?.(m);
+    const said = club && clubWins(m, bareName) === club && honestBetOk(m, now) ? m.sides[0] : asked?.(m);
     const typed = said !== undefined ? said : savedSide(m, only?.get(m.id), (s) => { const p = rangePays(m, s); return p !== null && gte(p, f.pays_min) && below(p, f.pays_max); });   // a saved bet is listed by the side saved: the other one pays another range
     if (typed === null || (typed && rangePays(m, typed) === null)) continue;   // the opposite of the spread or winner typed, or nobody sells the side asked for
     const s = typed ?? (keptSide ? (keptSide[i] === undefined ? (keptSide[i] = honestSide(m, { min: f.pays_min, max: f.pays_max }) ?? null) : keptSide[i])
@@ -472,10 +479,12 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
     const whole = (m: StoreMarket) => (together && `${m.question} | ${m.event}`.toLowerCase().includes(together) ? 1e6 : 0);
     // "chiefs first half" began with a 10-point spread, and who wins the half was nowhere near the top (Jan 2): first, as a whole game's winner is for "chiefs"
     const part = !!plan.parsed?.periods && !plan.parsed.marketTypes;
+    const p = plan.parsed, bare = !!p && onlyNamed(p), city = bare && !p.topics?.length && TEAM_CITY.test(typed);
+    const lead = (m: StoreMarket) => (!bare || m.id.startsWith(KALSHI_ID_PREFIX) ? 0 : city ? cityPlace(m) : clubWins(m, typed)) * 1e5;
     // text score × (1 + 0.5 × estimated return, 0–50% scaled to 0–1) + 10% if it closes within 24 h
     const score = new Map(rows.map((r) => {
       const s = hits.get(r.market.id) ?? 0;
-      return [r.market, s * (1 + 0.5 * Math.min(1, Math.max(0, r.side.roi_pct / 50))) + (r.market.hours_to_close <= 24 ? 0.1 * s : 0) + whole(r.market) + (part && PART_WINNER.test(r.market.question) ? 5e5 : 0)];
+      return [r.market, s * (1 + 0.5 * Math.min(1, Math.max(0, r.side.roi_pct / 50))) + (r.market.hours_to_close <= 24 ? 0.1 * s : 0) + whole(r.market) + lead(r.market) + (part && PART_WINNER.test(r.market.question) ? 5e5 : 0)];
     }));
     const by = cmp;
     cmp = (a, b) => score.get(b.market)! - score.get(a.market)! || by(a, b);

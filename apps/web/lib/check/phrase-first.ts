@@ -14,7 +14,8 @@ export const PHRASE_POOL = 24;
 export function phraseFirst<T>(rows: readonly T[], q: string, text: (row: T) => string): T[] {
   const phrase = norm(q);
   if (!phrase.includes(" ")) return [...rows];
-  const has = (row: T) => ` ${norm(text(row))} `.includes(` ${phrase} `);
+  // part by part: "eagles niners" was found across the "|" between a spread's two names, and who wins came after it (Jan 2)
+  const has = (row: T) => text(row).split("|").some((part) => ` ${norm(part)} `.includes(` ${phrase} `));
   const first: T[] = [], rest: T[] = [];
   for (const r of rows) (has(r) ? first : rest).push(r);
   return first.length ? [...first, ...rest] : [...rows];
