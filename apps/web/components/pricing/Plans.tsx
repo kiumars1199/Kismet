@@ -203,12 +203,14 @@ export function Plans({ ctx: initial, sticky = false, bodies }: { ctx: PlanCtx; 
           <a key={String(a)} role="radio" aria-checked={!annual} aria-disabled={periodLocked || undefined} tabIndex={started && annual ? -1 : 0} href={`#${EARLY_MONTHLY}`} data-testid="period-monthly"
             onClick={(e) => { e.preventDefault(); pickPeriod(false); }}
             onKeyDown={(e) => { if (e.key === " ") { e.preventDefault(); pickPeriod(false); } }}   // a button answers Space; a link does not by itself
-            className={`flex min-h-11 items-center justify-center rounded-[10px] peer-target:bg-accent peer-target:font-bold peer-target:text-on-accent ${!annual ? "bg-accent font-bold text-on-accent" : "font-semibold text-muted hover:text-text"}`}>
+            /* Chosen at once, by the same rule as the prices (review): a browser too old for that rule changes no price before the code,
+               and there the switch keeps the dimmed "on its way" look it had, never "Monthly chosen" over yearly prices. */
+            className={`flex min-h-11 items-center justify-center rounded-[10px] peer-target:cursor-progress peer-target:opacity-60 [html:has(#monthly:target)_&]:cursor-pointer [html:has(#monthly:target)_&]:bg-accent [html:has(#monthly:target)_&]:font-bold [html:has(#monthly:target)_&]:text-on-accent [html:has(#monthly:target)_&]:opacity-100 ${!annual ? "bg-accent font-bold text-on-accent" : "font-semibold text-muted hover:text-text"}`}>
             Monthly
           </a>
         ) : (
           <button key={String(a)} type="button" role="radio" aria-checked={annual === a} aria-disabled={periodLocked || undefined} tabIndex={started && annual !== a ? -1 : 0} onClick={() => pickPeriod(a)}
-            className={`min-h-11 rounded-[10px] peer-target:bg-transparent peer-target:font-semibold peer-target:text-muted ${annual === a ? "bg-accent font-bold text-on-accent" : "font-semibold text-muted hover:text-text"}`}>
+            className={`min-h-11 rounded-[10px] [html:has(#monthly:target)_&]:bg-transparent [html:has(#monthly:target)_&]:font-semibold [html:has(#monthly:target)_&]:text-muted ${annual === a ? "bg-accent font-bold text-on-accent" : "font-semibold text-muted hover:text-text"}`}>
             {a ? <>Yearly{MONTHS_FREE > 0 && <> · {MONTHS_FREE} months free</>}</> : "Monthly"}
           </button>
         ))}
@@ -235,7 +237,7 @@ export function Plans({ ctx: initial, sticky = false, bodies }: { ctx: PlanCtx; 
                 {/* "Monthly" tapped before the code is running (Jan 2): the switch only dimmed, and the prices stayed yearly until the code
                     arrived, three seconds on a slow phone. Until then both prices are in the page and the mark in the address picks one
                     (as the button and the line under it already do), so the tap is answered at once. "#monthly" is EARLY_MONTHLY. */}
-                <span key={annual ? "yearly" : "monthly"} className={twin ? "[html:has(#monthly:target)_&]:hidden" : undefined}>
+                <span key={annual ? "yearly" : "monthly"} className={twin && paid ? "[html:has(#monthly:target)_&]:hidden" : undefined}>{/* paid only (review): Free has no monthly twin, and its "$0" vanished */}
                   <span className="font-heading text-2xl font-extrabold" data-testid={`price-period-${p.id}`}>{paid ? usd(annual ? p.yearly : p.monthly) : usd(0)}</span>
                   <span className="text-[13px] text-muted">{paid ? (annual ? "/yr" : "/mo") : ""}</span>
                 </span>

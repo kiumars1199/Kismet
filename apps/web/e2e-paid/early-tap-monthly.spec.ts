@@ -26,6 +26,7 @@ test("Pricing, 'Monthly' tapped before the scripts: the switch and the prices ar
   await expect(yearly).toHaveCSS("background-color", restLook);
   await expect(early).toHaveCSS("opacity", "1");
   await expect(page.getByTestId("price-period-pro")).toBeHidden();
+  await expect(page.getByTestId("price-period-free")).toBeVisible();   // Free's "$0" has no monthly twin and stays (review)
   await expect(page.getByTestId("price-period-pro-early-monthly")).toHaveText("$11.99/mo");
   await expect(page.getByTestId("price-period-premium-early-monthly")).toHaveText(/^\$\d+\.\d\d\/mo$/);
   await expect(page.getByText("billed yearly")).toHaveCount(2);   // still in the page, for Yearly…
