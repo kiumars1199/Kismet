@@ -189,6 +189,11 @@ export function DeleteAccount({ email, subscribed = true }: { email: string; sub
   const [error, setError] = useState("");
   const match = typed.trim().toLowerCase() === email.toLowerCase();
 
+  // Every way out forgets what was typed (Jan 2): "Keep my account" left the address in the box, so opening the window again showed
+  // "Delete permanently" already lit, two taps from a deleted account. And none of them works while the delete is on its way: the window
+  // shut as if the account were kept, then the page jumped to "account deleted" a few seconds later.
+  const close = () => { if (busy) return; setOpen(false); setTyped(""); setError(""); };
+
   async function remove() {
     setBusy(true);
     setError("");
@@ -203,7 +208,7 @@ export function DeleteAccount({ email, subscribed = true }: { email: string; sub
   return (
     <>
       <button type="button" className={`${btnDanger} w-fit`} onClick={() => setOpen(true)}>Delete account…</button>
-      <Dialog open={open} onClose={() => { setOpen(false); setTyped(""); setError(""); }} title="Delete your account?">
+      <Dialog open={open} onClose={close} locked={busy} title="Delete your account?">
         <p className="text-sm leading-relaxed text-soft">
           {subscribed ? "This cancels your subscription now (no further charges) and permanently deletes" : "This permanently deletes your account:"} your saved views, My list, My bets,
           alerts and settings. Download your data first if you want a copy.
@@ -213,7 +218,7 @@ export function DeleteAccount({ email, subscribed = true }: { email: string; sub
         </Field>
         {error && <p role="alert" className="text-sm text-warning">{error}</p>}
         <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" className={btn} onClick={() => setOpen(false)}>Keep my account</button>
+          <button type="button" className={btn} disabled={busy} onClick={close}>Keep my account</button>
           <button type="button" className={`${btnDanger} !bg-negative !text-white disabled:!bg-muted-bg disabled:!text-muted`} disabled={!match || busy} onClick={remove}>
             {busy ? "Deleting…" : "Delete permanently"}
           </button>
