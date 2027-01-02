@@ -3,6 +3,7 @@
 // caller's rate limit). On any failure the crawled price stays and the side's xvenue.at says how old it is ("Kalshi price N min old").
 // Switch off (KALSHI_DATA_PERMISSION != true) or no such bet: null, and the route is a 404. Nothing here touches Polymarket.
 import { KALSHI_ID_PREFIX, kalshiTickerOf } from "@/lib/kalshiHome";
+import { kalshiDataEnabled } from "@/lib/kalshiCombo";
 import type { Market, Side } from "@/lib/types";
 import { feeMultOf } from "./kalshi-index";
 import { getKalshiBet, kalshiBetMarket, withLiveAsks } from "./kalshi-home";
@@ -29,6 +30,12 @@ export async function kalshiDetail(store: Store, id: string, allow?: () => Promi
     return s.xvenue && size !== undefined ? { ...s, xvenue: { ...s.xvenue, size } } : s;
   };
   return { ...live, sides: [sized(live.sides[0]), sized(live.sides[1])], best: sized(live.best) };
+}
+
+/** False: Kalshi's open bets could not be read, so "not listed" says nothing about a bet. My list called every saved Kalshi bet Closed, and Alerts
+ *  offered to remove its alert (Jan 2). True with the switch off: then none is listed, and that is the answer. */
+export async function kalshiListRead(): Promise<boolean> {
+  return !kalshiDataEnabled() || !!(await getKalshiIndex())?.rows.length;
 }
 
 /** The bet's game has started (its start estimate is at or before `nowS`, unix s). Such a bet is not listed anywhere; its page says so and has no bet button. */

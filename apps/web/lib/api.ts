@@ -17,7 +17,7 @@
 //   /api/combos/kalshi             → GET { enabled }; POST { legs } → Kalshi combo quote (KALSHI_DATA_PERMISSION)
 //   /api/markets/[id][?detail=1]   → MarketResponse  market + its model curve + category backtest record +
 //                                    the other markets in its event
-//   /api/markets/some?ids=a,b,…    → SomeMarkets     several bets' own rows at once (≤ SOME_MAX); null = not listed any more
+//   /api/markets/some?ids=a,b,…    → SomeMarkets     several bets' own rows at once (≤ SOME_MAX); null = not listed any more, left out = could not tell
 //   /api/events/[id]               → EventResponse   all markets of one event (by event_id)
 //   /api/events/by-slug/[slug]     → EventResponse   same, by Polymarket event slug; CORS * (Chrome extension)
 //   /api/model/curve?segment=&h=   → Curve           segment = "all" | "cat:<category>" | "<niche>" | "<niche>:<market_type>"
@@ -164,7 +164,7 @@ export const SOME_MAX = 40;
 type Waiting = { ok: (m: StoreMarket) => void; no: (e: unknown) => void };
 let waiting: Map<string, Waiting[]> | null = null;
 /** One bet's own row. Those asked for in the same moment go out together, SOME_MAX at a time: a list of saved bets is one request, not one each
- *  (Dec 25). One by itself asks its own address. Fails as fetchMarket does: "HTTP 404" = not listed any more. */
+ *  (Dec 25). One by itself asks its own address. Fails as fetchMarket does: "HTTP 404" = not listed any more; a bet left out of the answer is a failure like any other. */
 export const fetchRow = (id: string): Promise<StoreMarket> => new Promise((ok, no) => {
   if (!waiting) { waiting = new Map(); queueMicrotask(sendRows); }
   waiting.set(id, [...(waiting.get(id) ?? []), { ok, no }]);
@@ -179,7 +179,7 @@ function sendRows() {
   for (let i = 0; i < all.length; i += SOME_MAX) {
     const part = all.slice(i, i + SOME_MAX);
     get<SomeMarkets>(`/api/markets/some?ids=${part.map(([id]) => encodeURIComponent(id)).join(",")}`).then(
-      ({ markets }) => part.forEach(([id, who]) => { const m = markets[id]; who.forEach((w) => (m ? w.ok(m) : w.no(new Error(`/api/markets/${id}: HTTP 404`)))); }),
+      ({ markets }) => part.forEach(([id, who]) => { const m = markets[id]; who.forEach((w) => (m ? w.ok(m) : w.no(new Error(`/api/markets/${id}: HTTP ${m === null ? 404 : 503}`)))); }),
       (e) => part.forEach(([, who]) => who.forEach((w) => w.no(e))),
     );
   }

@@ -1,7 +1,7 @@
 import { clientKey, rateLimit } from "@/lib/abuse";
 import type { MarketResponse } from "@/lib/api";
 import { canBeta } from "@/lib/beta";
-import { isKalshiId, kalshiDetail } from "@/lib/data/kalshi-detail";
+import { isKalshiId, kalshiDetail, kalshiListRead } from "@/lib/data/kalshi-detail";
 import { apiRowBudget, liveMarketBody, notFound, withTier } from "@/lib/data/respond";
 import { derive } from "@/lib/data/derive";
 import { freeView } from "@/lib/data/gate";
@@ -19,7 +19,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     if (isKalshiId(id)) {   // My list and price alerts: the same bet, live quote and row budget as its page (/m/kalshi:<ticker>)
       if (!canBeta(me, "kalshi")) return notFound("Market");
       const k = await kalshiDetail(can(tier, "exact_edge") ? store : freeView(store), id, async () => !(await rateLimit("book", clientKey(req, me.user?.id))));
-      if (!k) return notFound("Market");
+      if (!k) return (await kalshiListRead()) ? notFound("Market") : Response.json({ error: "Data is temporarily unavailable" }, { status: 503, headers: { "Cache-Control": "private, no-store" } });
       return (await apiRowBudget(req, tier, me, [k.id])) ?? Response.json({ market: { ...k, derived: derive(k) }, segment: "", curve: null, backtest: null, event_markets: [] } satisfies MarketResponse);
     }
     const m = store.byId.get(id) ?? store.flagsById.get(id);
