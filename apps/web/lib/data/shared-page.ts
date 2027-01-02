@@ -32,20 +32,26 @@ export type SharedPage = { page: MarketsResponse; scanned_at: number };
 
 /** `lane`: whose list this is ("" = paid, "free", ...). It is part of the key, so a Free page and a paid page never answer for each other.
  *  `compute`'s answer for `q`, from the shared cache when another server worked it out in the last SHARED_PAGE_TTL_S.
- *  null (no Kalshi data) is cached too. Any cache failure computes here instead. */
+ *  null (this server has no Kalshi data) is never kept: one server that couldn't read Kalshi's list told every other one there was none, for a
+ *  minute and, in a quiet hour, for the next visitor too (Jan 2). Any cache failure computes here instead. */
 export async function sharedKalshiPage(q: FilterState, compute: () => Promise<SharedPage | null>, lane = ""): Promise<SharedPage | null> {
   if (!sharedPageOn()) return compute();
-  let hit: { made: number; value: SharedPage | null };
+  let hit: { made: number; value: SharedPage }, none = false;
   try {
-    hit = await unstable_cache(async () => ({ made: Date.now(), value: await compute() }), [VERSION, sharedPageKey(q), ...(lane ? [`lane:${lane}`] : [])], { revalidate: SHARED_PAGE_TTL_S, tags: [VERSION] })();
+    hit = await unstable_cache(async () => {
+      const value = await compute();
+      if (!value) { none = true; throw new Error("no Kalshi data"); }   // an error is not kept, and the last good page stays
+      return { made: Date.now(), value };
+    }, [VERSION, sharedPageKey(q), ...(lane ? [`lane:${lane}`] : [])], { revalidate: SHARED_PAGE_TTL_S, tags: [VERSION] })();
   } catch (e) {
+    if (none) return null;
     console.warn(`[shared-page] cache unavailable: ${(e as Error).message}`);
     return compute();
   }
   return Date.now() - hit.made > SHARED_PAGE_MAX_AGE_S * 1000 ? compute() : hit.value;
 }
 
-/** Something small and plain every server shares for SHARED_PAGE_TTL_S, like the pages above. Off Vercel it is worked out here each time. */
+/** Something small and plain every server shares for SHARED_PAGE_TTL_S, like the pages above. `compute` throws for an answer not to be kept. Off Vercel it is worked out here each time. */
 export async function sharedFlag<T = boolean>(name: string, compute: () => Promise<T>, ttlS = SHARED_PAGE_TTL_S): Promise<T> {
   if (!sharedPageOn()) return compute();
   try {

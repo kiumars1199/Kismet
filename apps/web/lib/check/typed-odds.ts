@@ -16,6 +16,6 @@ const NUMBERED = /\b(?:week|wk|game|round|map|set|season|top|formula|ufc|gta) $/
 
 /** The search without the odds (and the stake, payout or site name) typed in it. undefined: it holds none, or nothing to search for is left. */
 export function withoutOdds(q: string): string | undefined {
-  const named = q.replace(BESIDE, " ").replace(/\s+/g, " "), rest = named.replace(ODDS, (n, at: number) => (/^\d/.test(n) && NUMBERED.test(named.slice(0, at)) ? n : " ")).replace(/\s+/g, " ").trim();
+  const named = q.replace(BESIDE, " ").replace(/\s+/g, " "), rest = named.replace(ODDS, (n, at: number) => (/^\d/.test(n) && NUMBERED.test(named.slice(0, at)) ? n : " ")).replace(/(?:^|\s)[-–:]+(?=\s|$)/g, " ").replace(/\s+/g, " ").trim();
   return rest !== q.replace(/\s+/g, " ").trim() && searchable(rest) ? rest : undefined;
 }
