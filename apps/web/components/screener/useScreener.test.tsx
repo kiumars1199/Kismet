@@ -120,6 +120,26 @@ describe("useScreener Show more (QA-A #71)", () => {
     expect(pending).toHaveLength(2);
   });
 
+  it("Back to the same address has the pages added; a tab or link to it takes the server's list (Jan 2)", async () => {
+    const first = pageN(1, 2, 1);
+    const { result, unmount } = renderHook(() => useScreener("flags", first));
+    let done: Promise<void>;
+    act(() => { done = result.current.loadMore(); });
+    await waitFor(() => expect(pending).toHaveLength(1));
+    await act(async () => { pending[0]!.resolve(pageN(2, 2, 1)); await done; });
+    unmount();   // a bet was opened
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    const back = renderHook(() => useScreener("flags", first));
+    expect(back.result.current.more.map((r) => r.market.id)).toEqual(["p2-0"]);
+    expect(back.result.current.hasMore).toBe(false);
+    expect(pending).toHaveLength(1);   // nothing asked again
+    back.unmount();
+    document.body.click();
+    const tab = renderHook(() => useScreener("flags", page("fresh")));
+    expect(tab.result.current.data?.rows[0]!.market.id).toBe("fresh");
+    expect(tab.result.current.more).toEqual([]);
+  });
+
   it("the server skipped a page that live prices emptied: Show more goes on after the page it did send, so no bet comes twice (Dec 25)", async () => {
     const { result } = renderHook(() => useScreener("flags", pageN(1, 4, 2)));
     let done: Promise<void>;

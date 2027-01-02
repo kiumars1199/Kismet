@@ -10,6 +10,7 @@ import type { FilterState } from "@/lib/filters/state";
 import { parse, serialize } from "@/lib/filters/url";
 import { usePicked, useProfile } from "@/lib/repo/hooks";
 import { useCameBack } from "@/lib/online";
+import { wentBack } from "@/lib/wentBack";
 import { useLiveKalshi } from "./useLiveKalshi";
 
 export type Mode = "markets" | "flags";
@@ -113,7 +114,9 @@ export function useScreener(mode: Mode, serverPage?: MarketsResponse, defaults?:
     [mode],
   );
 
-  const [held, setRes] = useState<Result>(() => (initial ? { key: fetchKey, data: initial } : (serverPage && shownBefore(mode, fetchKey)) || { key: "" }));
+  // Back to an address nobody filtered: the page Next kept is the first 50 bets, so after "Show more" a bet opened from further down came back to the top of
+  // the page (Jan 2). Any other way here (a tab, a link) takes the server's list.
+  const [held, setRes] = useState<Result>(() => (wentBack() !== null && serverPage && shownBefore(mode, fetchKey)) || (initial ? { key: fetchKey, data: initial } : (serverPage && shownBefore(mode, fetchKey)) || { key: "" }));
   const [retry, setRetry] = useState(0);
   // The list for this URL may be here already (the payout tabs' lists come with their counts): then it is drawn in the tap's own frame, with no
   // dimmed "Updating bets…" step before it. The effect below then holds the same answer.
