@@ -47,7 +47,9 @@ const rows = (delay: number, freeRows: number): [string, string, string, string]
   ["CSV export", "—", "Yes", "Yes"],
 ];
 
-const TRIAL_ANSWER = "New to Pro or Premium? Your first 7 days are free, once per account. Cancel before the trial ends and you pay nothing. After that the plan renews monthly or yearly until you cancel.";
+// Jan 2: nothing on this page said the trial asks for a card. The home page says "No card needed" (of the Free plan), so the card form at
+// checkout came as a surprise. Checkout collects one (app/api/stripe/checkout: Stripe's default for a subscription with a trial).
+const TRIAL_ANSWER = "New to Pro or Premium? Your first 7 days are free, once per account. You add a card to start, and it is not charged during the trial. Cancel before the trial ends and you pay nothing. After that the plan renews monthly or yearly until you cancel.";
 const pricingFaq = (delay: number): { q: string; a: React.ReactNode }[] => [
   // Dec 24: it said "Pro and Premium start with 7 days free" to everyone. The trial is once per account (Terms: "if you haven't had one
   // before"; the plan cards: "New here?"), so the answer now says so. "Before day 7" → "before it ends": the last day counts.
