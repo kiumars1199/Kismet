@@ -2,12 +2,13 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { PolymarketOver } from "@/components/market/KalshiOver";
-import { _resetPolyOver, polyOver } from "@/lib/data/poly-over";
+import { NO_ANSWER } from "@/lib/data/kalshi-over";
+import { _resetPolyOver, polyOver, type PolyOver } from "@/lib/data/poly-over";
 
 const won = { question: "Chiefs vs. Bills", outcomes: '["Chiefs","Bills"]', closed: true, umaResolutionStatus: "resolved", outcomePrices: '["1","0"]' };
 const gamma = (m: object, status = 200) => { const f = vi.fn(async (_u: string) => Response.json(m, { status })); vi.stubGlobal("fetch", f); return f; };
 const yes = async () => true;
-const words = async (m: object, side: 0 | 1 | null) => { gamma(m); _resetPolyOver(); return renderToStaticMarkup(<PolymarketOver bet={(await polyOver("123", yes))!} side={side} />).replace(/<[^>]+>/g, " ").replace(/ +/g, " "); };
+const words = async (m: object, side: 0 | 1 | null) => { gamma(m); _resetPolyOver(); return renderToStaticMarkup(<PolymarketOver bet={(await polyOver("123", yes)) as PolyOver} side={side} />).replace(/<[^>]+>/g, " ").replace(/ +/g, " "); };
 beforeEach(() => { _resetPolyOver(); vi.stubEnv("DATA_CLOCK", ""); });
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
@@ -25,11 +26,12 @@ it("asks once about a final bet, never over the limit, never about an id that is
   const f = gamma(won);
   await polyOver("123", yes); await polyOver("123", yes, Date.now() + 86_400_000);
   expect(f).toHaveBeenCalledTimes(1);
-  expect(await polyOver("456", async () => false)).toBeNull();
+  expect(await polyOver("456", async () => false)).toBe(NO_ANSWER);
   for (const id of ["own-1", "combo-1", "../x", "kalshi-KX", "%2F", ""]) expect(await polyOver(id, yes)).toBeNull();
   expect(f).toHaveBeenCalledTimes(1);
 });
-it("no such bet, or no answer: the usual page not found", async () => {
+it("no such bet: the usual page not found; busy or down: no answer (Jan 2)", async () => {
   gamma({ type: "not found error" }, 404); expect(await polyOver("123", yes)).toBeNull();
-  vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("down"); })); expect(await polyOver("123", yes)).toBeNull();
+  vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("down"); })); expect(await polyOver("123", yes)).toBe(NO_ANSWER);
+  gamma({}, 429); expect(await polyOver("123", yes)).toBe(NO_ANSWER);
 });

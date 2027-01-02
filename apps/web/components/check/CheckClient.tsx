@@ -135,11 +135,22 @@ export const BIGGER_USED = "Today's free check is the one above.";
 /** The verdict's second sentence when our chance and the price round to the same point. */
 export const GAP_NONE = "Our chance and the price are less than a point apart.";
 
-export function CheckClient({ limitedNow = false, limitedOut = false, noSession = false }: { limitedNow?: boolean; limitedOut?: boolean;
-  /** the request carried no session cookie and sign-in is on: signed out, known before /api/me answers */ noSession?: boolean } = {}) {
+/** The words (or link) of /check?find=…, as the box takes them: words are cut to what the search takes; a link is kept whole. */
+const openedWords = (find: string): string => {
+  const raw = find.trim().slice(0, 2_000);
+  return parseLink(raw) || unreadLinkText(raw) ? raw : raw.slice(0, MAX_WORDS);
+};
+
+export function CheckClient({ limitedNow = false, limitedOut = false, noSession = false, openedFind = "" }: { limitedNow?: boolean; limitedOut?: boolean;
+  /** the request carried no session cookie and sign-in is on: signed out, known before /api/me answers */ noSession?: boolean;
+  /** /check?find=… as the server read it (app/check/page.tsx), so the words are in the first HTML */ openedFind?: string } = {}) {
   const sp = useSearchParams();
   const { push, opening } = usePush();
-  const [text, setText] = useState("");
+  // Check tapped before the code had started, on a slow phone (Jan 2): the form itself opened /check?find=lakers, and that page came
+  // with an empty box and nothing under it for 7 s, until its code started. It looked as if the words had been thrown away. The words
+  // are in the box and "Looking it up…" is under it from the first HTML; the lookup itself still starts with the code, as before.
+  const [text, setText] = useState(() => openedWords(openedFind));
+  const [awaitingOpened, setAwaitingOpened] = useState(() => openedWords(openedFind) !== "");
   const early = useRef<HTMLInputElement>(null);
   useEarlyText(early, setText);
   const [busy, setBusy] = useState(false);
@@ -361,9 +372,8 @@ export function CheckClient({ limitedNow = false, limitedOut = false, noSession 
   };
   useEffect(() => {
     const now = new URLSearchParams(window.location.search);
-    const raw = (now.get(FIND) ?? "").trim().slice(0, 2_000);
-    const q = parseLink(raw) || unreadLinkText(raw) ? raw : raw.slice(0, MAX_WORDS);   // words are cut to what the search takes; a link is kept whole
-    if (!q || now.get("m")) return;
+    const q = openedWords(now.get(FIND) ?? "");
+    if (!q || now.get("m")) { setAwaitingOpened(false); return; }
     setText((t) => t || q);
     // Check pressed before the code had started: the form itself opened /check?find=… (Dec 27). The page then only searched as if the
     // words were being typed, which is quiet and leaves links to Check: a pasted link sat in the box with nothing under it, and words that
@@ -376,6 +386,7 @@ export function CheckClient({ limitedNow = false, limitedOut = false, noSession 
   useEffect(() => {
     if (openedWith === null) return;
     setOpenedWith(null);
+    setAwaitingOpened(false);   // from here the lookup says for itself that it is running
     // a link is not kept in the address (words are): a refresh would check it again, and each check counts toward Free's one a day
     if (parseLink(openedWith)) window.history.replaceState(null, "", "/check");
     void check(openedWith);
@@ -564,7 +575,7 @@ export function CheckClient({ limitedNow = false, limitedOut = false, noSession 
 
       {/* one fixed-height status row so loading never shifts the page */}
       {/* rows that arrive while typing came from no tap: a screen reader hears how many there are (not shown: the rows are the sighted answer) */}
-      <div className="min-h-6 text-[13px] text-muted" role="status" aria-live="polite">{busy ? "Looking it up…" : hits.length > 0 && !showing ? <span data-testid="check-found">{foundText(hits.length)}</span>
+      <div className="min-h-6 text-[13px] text-muted" role="status" aria-live="polite">{busy || awaitingOpened ? "Looking it up…" : hits.length > 0 && !showing ? <span data-testid="check-found">{foundText(hits.length)}</span>
         /* read out when the answer lands (Dec 27): a screen reader heard "Looking it up…" and then nothing; the result itself is not a live region */
         : showing ? <span className="sr-only" data-testid="check-answer-said">{found?.kind === "limit" ? ANSWER_LIMIT : sideSaid || ANSWER_READY}</span> : ""}</div>
 
