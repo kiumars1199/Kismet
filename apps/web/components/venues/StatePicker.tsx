@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { card } from "@/components/kit";
 import { US_STATES } from "@/lib/venues/states";
+import { STATE_PROMISE } from "@/lib/venues/availability-text";
 import { useAvailability } from "./VenueAvailability";
 import { fetchEnds } from "@/lib/fetchEnds";
 
@@ -32,7 +33,7 @@ export function StatePicker({ next = null, as: Heading = "h2" }: { next?: string
   return (
     <section id="state" aria-labelledby="state-h" data-testid="state-picker" className={`${card} flex flex-col gap-3 p-5 md:p-6`}>
       <Heading id="state-h" className="text-lg font-semibold">Your state</Heading>
-      <p className="text-sm text-soft">Pick the US state you bet from. Bets then show whether you can place them there (on Kalshi bets, under &ldquo;Why this bet?&rdquo;). Saved in this browser.</p>
+      <p className="text-sm text-soft">Pick the US state you bet from. {STATE_PROMISE} Saved in this browser.</p>
       <label className="flex flex-col gap-1 text-sm">
         <span className="flex items-baseline justify-between gap-3 max-w-xs">
           <span className="text-muted">State</span>
