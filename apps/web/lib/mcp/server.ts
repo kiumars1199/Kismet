@@ -2,10 +2,10 @@
 // Plans (docs/01 § Tiers, lib/connector-plan.ts): Premium no daily cap (60 calls a minute), Pro 3 calls a day, Free none. Gating runs per
 // tools/call, not per HTTP request: initialize and tools/list are separate requests and stay open to any valid token.
 // No personalized picks (CLAUDE.md rule 4): every verdict is the public one; my_list is the user's own saved order.
-import { getKalshiHomeStore } from "@/lib/data/kalshi-home";
 import { isKalshiId, kalshiDetail } from "@/lib/data/kalshi-detail";
+import { liveQuotes, liveQuotesOn } from "@/lib/data/kalshi-live";
 import { kalshiDetailFigures, kalshiGapLine } from "@/lib/kalshiChance";
-import { isKalshiBet, kalshiHomeDefault, kalshiStakePays, kalshiTitle } from "@/lib/kalshiHome";
+import { isKalshiBet, kalshiHomeDefault, kalshiStakePays, kalshiTickerOf, kalshiTitle } from "@/lib/kalshiHome";
 import { BY_CHANCE } from "@/lib/ice-home";
 import { STAKE } from "@/lib/card";
 import { isPaused } from "@/lib/account/pause";
@@ -293,6 +293,15 @@ export async function trackRecord(_args: unknown, _me: Me, store: Store): Promis
   ]);
 }
 
+/** A saved bet that is gone, in the words kept when it was saved (components/watch/WatchStar.tsx). It was named only by its id: "Market kalshi:KXNBAGAME-26DEC22… :
+ *  no longer in the scan" (Jan 2). */
+function goneLine(w: { market_id: string; snapshot?: unknown }): string {
+  const k = w.snapshot as { question?: unknown; outcome?: unknown } | null | undefined;
+  const q = typeof k?.question === "string" ? k.question : "", o = typeof k?.outcome === "string" ? k.outcome : "";
+  const name = !q ? `Market ${w.market_id}` : !o ? q : isKalshiId(w.market_id) ? kalshiTitle(q, o) : `${q}: ${o}`;
+  return `${name} · no longer listed (it is over or was removed).`;
+}
+
 const ListInput = z.object({ limit: LIMIT, page: PAGE });
 
 /** The user's saved markets in the order they saved them (as /watchlist lists them), each with the public verdict.
@@ -300,7 +309,7 @@ const ListInput = z.object({ limit: LIMIT, page: PAGE });
 export async function myList(args: z.infer<typeof ListInput>, me: Me, store: Store): Promise<CallToolResult> {
   const size = clamp(args.limit), page = args.page ?? 1;
   const { data, error } = await supabaseAdmin()
-    .from("watchlist").select("market_id, side_index, created_at")
+    .from("watchlist").select("market_id, side_index, created_at, snapshot")
     .eq("user_id", me.user!.id)
     .order("created_at", { ascending: true })
     .range((page - 1) * size, page * size - 1);
@@ -308,21 +317,25 @@ export async function myList(args: z.infer<typeof ListInput>, me: Me, store: Sto
     console.error("[mcp] watchlist read failed", error.message);
     return refuse("Couldn't read your list just now. Try again in a minute.");
   }
-  const rows = (data ?? []) as { market_id: string; side_index: number | null }[];
+  const rows = (data ?? []) as { market_id: string; side_index: number | null; snapshot?: unknown }[];
   if (!rows.length) return done([page > 1 ? "No more saved markets." : `Your list is empty. Save markets on ${siteUrl()} to see them here.`]);
   const t = nowFor(store);
-  const ks = rows.some((w) => w.market_id.startsWith("kalshi:")) && canBeta(me, "kalshi") ? await getKalshiHomeStore(store).catch(() => undefined) : undefined;
+  // As the site's My list asks (/api/markets/some): Kalshi once for all of them, then each bet reads that answer, so prices are Kalshi's live ones and a game
+  // that has started still has its name. The last list built was read instead: prices minutes old, started games "no longer in the scan" (Jan 2).
+  const ids = canBeta(me, "kalshi") ? [...new Set(rows.map((w) => w.market_id).filter(isKalshiId))] : [];
+  if (ids.length && liveQuotesOn()) await liveQuotes(ids.map((id) => kalshiTickerOf({ id })), { allow: mayAskKalshi(me) }).catch(() => undefined);
+  const ks = new Map(await Promise.all(ids.map(async (id) => [id, await kalshiDetail(store, id, async () => false).catch(() => null)] as const)));
   return done([
     `Your saved markets, in the order you saved them (page ${page}). Verdicts are Kismet's public ones, the same for everyone:`,
     "",
     ...rows.flatMap((w, i) => {
       const m = store.flagsById.get(w.market_id) ?? store.byId.get(w.market_id);
       const n = (page - 1) * size + i + 1;
-      const k = ks?.byId.get(w.market_id);
+      const k = ks.get(w.market_id);
       if (k) {   // a saved Kalshi bet: Kalshi's own price and payout, no model claim
         return [...kalshiLines(k, k.sides[w.side_index === 1 ? 1 : w.side_index === 0 ? 0 : k.best.side_index]!, t * 1000, n), ""];
       }
-      if (!m) return [`${n}. Market ${w.market_id}: no longer in the scan (closed or removed).`, ""];
+      if (!m) return [`${n}. ${goneLine(w)}`, ""];
       const s = m.sides.find((x) => x.side_index === w.side_index) ?? m.best;
       return [...sideLines(m, s, t * 1000, n), ""];
     }),

@@ -12,7 +12,12 @@ vi.mock("@/lib/beta", async (orig) => ({ ...(await orig<typeof import("@/lib/bet
 vi.mock("@/lib/data/store", async (orig) => ({ ...(await orig<typeof import("@/lib/data/store")>()), getKalshiIndex: async () => ({ rows: state.rows, fetchedAt: SCAN }) }));
 vi.mock("@/lib/data/kalshi-live", async (orig) => ({ ...(await orig<typeof import("@/lib/data/kalshi-live")>()), liveQuotesOn: () => false }));
 
-const { bestBets, searchMarkets, getMarket } = await import("@/lib/mcp/server");
+const saved = vi.hoisted(() => ({ list: [] as unknown[] }));
+vi.mock("@/lib/auth/server", async (orig) => {
+  const chain = { select: () => chain, eq: () => chain, order: () => chain, range: async () => ({ data: saved.list, error: null }) };
+  return { ...(await orig<typeof import("@/lib/auth/server")>()), supabaseAdmin: () => ({ from: () => chain }) };
+});
+const { bestBets, searchMarkets, getMarket, myList } = await import("@/lib/mcp/server");
 const { _resetKalshiHome } = await import("@/lib/data/kalshi-home");
 const { getStore } = await import("@/lib/data/store");
 
@@ -78,4 +83,19 @@ it("a price nobody buys at isn't passed on as a chance", async () => {
   expect(t).toContain("Basis: no price, so no chance.");   // the other side, which nobody sells
   expect(t).not.toContain("the chance is Kalshi's own price");
   expect(await open("BBB")).toContain("the chance is Kalshi's own price");
+});
+
+it("my_list names every saved bet: an open one with its price, one that is gone by the words kept when it was saved, never by its id", async () => {
+  saved.list = [
+    { market_id: `kalshi:${T("AAA")}`, side_index: 0, snapshot: null },
+    { market_id: "kalshi:KXNBAGAME-26DEC01DENUTA-DEN", side_index: 0, snapshot: { question: "Denver at Utah", outcome: "Denver" } },
+    { market_id: "0xgone", side_index: 1, snapshot: { question: "Will it rain?", outcome: "No" } },
+    { market_id: "0xold", side_index: 1, snapshot: null },
+  ];
+  const t = text(await myList({}, me, await getStore()));
+  expect(t).toMatch(/1\. .*AAA.*\n.*Kalshi price: 60%/);
+  expect(t).toContain("2. Denver to beat Utah · no longer listed (it is over or was removed).");
+  expect(t).toContain("3. Will it rain?: No · no longer listed");
+  expect(t).toContain("4. Market 0xold · no longer listed");
+  expect(t).not.toContain("KXNBAGAME-26DEC01");
 });
