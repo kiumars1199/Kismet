@@ -7,7 +7,7 @@ import { eventLineOver } from "@/lib/format";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { usePush } from "@/components/shell/LinkPending";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { useEarlyText } from "@/lib/earlyText";
 import { moreHits } from "@/lib/check/moreHits";
 import type { CheckSearchResponse } from "@/app/api/check/search/route";
@@ -30,10 +30,11 @@ import { kalshiMultText } from "@/lib/mult";
 import { gapPts, NOT_A_PICK } from "@/lib/betFigures";
 import { chanceLineText } from "@/lib/chance-line";
 import dynamic from "next/dynamic";
-// Needed only once a bet has been checked, and it brings the saved-bets code with it: loaded when the page is idle or the first result
-// is on its way, not in the code a phone must read before the search box works (Jan 2).
+// Needed only once a bet has been checked, and it brings the saved-bets code with it: loaded once the page is up and idle, not in the code a phone must read before the search box works (Jan 2).
 const loadLogBet = () => import("@/components/journal/LogBetButton");
-const LogBetButton = dynamic(() => loadLogBet().then((m) => m.LogBetButton), { ssr: false, loading: () => <div aria-hidden className="min-h-11 [[data-tier=free]_&]:hidden" /> });   // its place is held the way its own "not known yet" slot holds it: not at all on Free, where it shows nothing
+// If that code cannot be fetched (the connection dropped, or the site was updated under an open tab) the button is left out: without
+// this the failure took the whole page down with it, where the button used to be unable to fail (review).
+const LogBetButton = dynamic<ComponentProps<typeof import("@/components/journal/LogBetButton").LogBetButton>>(() => loadLogBet().then((m) => m.LogBetButton, () => () => null), { ssr: false, loading: () => <div aria-hidden className="min-h-11 [[data-tier=free]_&]:hidden" /> });   // its place is held the way its own "not known yet" slot holds it: not at all on Free, where it shows nothing
 import type { BiggerResponse } from "@/app/api/check/bigger/route";
 // Inside the links to Pricing and Sign up (Dec 27): on a slow connection a tap showed nothing until the page had loaded. With this the
 // page's shape is up 150 ms after the tap; a page that is already there never shows it.
