@@ -85,7 +85,7 @@ async function land(url: URL, params: URLSearchParams) {
   // that, yet the page said it "may have expired or been used already" and sent them for a new one, which is one more try.
   let held = false;
   const failed = (error: { name?: string; status?: number; message: string }) => {
-    if (error.status === 429) { held = true; return; }
+    if (error.status === 429) { held = true; console.error("[auth/callback] held back by the account service (429)", error.message); return; }
     if (!(error.name === "AuthRetryableFetchError" || (error.name === "AuthApiError" && (error.status ?? 0) >= 500))) return;
     down = true;
     console.error("[auth/callback] account service failed", error.status, error.message);
@@ -100,10 +100,6 @@ async function land(url: URL, params: URLSearchParams) {
     const { data, error } = await supabase.auth.verifyOtp({ token_hash: tokenHash!, type: otpType });
     if (!error) { user = data.user; recovery = otpType === "recovery"; } else failed(error);
   }
-  // A code, not an emailed token, is Google's way back (or a link in the browser that asked for it): there is no "link in your email"
-  // to speak of then, so it gets the plain "too many tries, wait a minute".
-  const heldAs = tokenHash ? "held" : "rate";
-  if (!user && held) return go(next === RESET_PATH ? `/login?error=${heldAs}` : fromSignup(`/login?error=${heldAs}&next=${encodeURIComponent(next)}`, params));
   if (!user && down) return go(fromSignup(`/login?error=unavailable&next=${encodeURIComponent(next)}`, params));
   // A sign-up confirmation opened in another browser still confirms the address (Supabase does that before it
   // redirects here); only this browser's session is missing. The "link" message says to log in with the password.
@@ -115,6 +111,10 @@ async function land(url: URL, params: URLSearchParams) {
   // still no password. The set-password page is theirs to see: it shows the form while this browser's proof lasts, and how to get a
   // new link after that.
   if (!user && next === RESET_PATH && (await supabase.auth.getUser().then((r) => !!r.data.user, () => false))) return go(RESET_PATH);
+  // A code, not an emailed token, is Google's way back (or a link in the browser that asked for it): there is no "link in your email"
+  // to speak of then, so it gets the plain "too many tries, wait a minute".
+  const heldAs = tokenHash ? "held" : "rate";
+  if (!user && held) return go(next === RESET_PATH ? `/login?error=${heldAs}` : fromSignup(`/login?error=${heldAs}&next=${encodeURIComponent(next)}`, params));
   if (!user) return go(next === RESET_PATH ? "/login?error=reset" : `/login?error=link&next=${encodeURIComponent(next)}`);
 
   // a password-reset link lands on the set-password page; the signed marker proves this browser just opened it
