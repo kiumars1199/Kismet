@@ -418,12 +418,12 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
           {/* Dec 26: the emailed links finish in any browser (supabase/templates), so none of these ask for this one. Inside TikTok's or
               Instagram's browser (lib/auth/in-app.ts) it says where the link opens: not back here. */}
           {state === "sent" ? (
-            inApp ? <>We sent a sign-in link to <span data-sent-to className="font-medium text-accent-soft [overflow-wrap:anywhere]">{email}</span>. {IN_APP_LINK}</>
-              : <>We sent a sign-in link to <span data-sent-to className="font-medium text-accent-soft [overflow-wrap:anywhere]">{email}</span>. Open it on any device.
+            inApp ? <>We sent a sign-in link to <span data-sent-to className="break-words font-medium text-accent-soft [overflow-wrap:anywhere]">{email}</span>. {IN_APP_LINK}</>
+              : <>We sent a sign-in link to <span data-sent-to className="break-words font-medium text-accent-soft [overflow-wrap:anywhere]">{email}</span>. Open it on any device.
               It works once and expires in 15 minutes.</>
           ) : (
-            inApp ? <>To finish, confirm your email: open the link we sent to <span data-sent-to className="font-medium text-accent-soft [overflow-wrap:anywhere]">{email}</span>. {IN_APP_LINK}</>
-              : <>To finish, confirm your email: open the link we sent to <span data-sent-to className="font-medium text-accent-soft [overflow-wrap:anywhere]">{email}</span>, on
+            inApp ? <>To finish, confirm your email: open the link we sent to <span data-sent-to className="break-words font-medium text-accent-soft [overflow-wrap:anywhere]">{email}</span>. {IN_APP_LINK}</>
+              : <>To finish, confirm your email: open the link we sent to <span data-sent-to className="break-words font-medium text-accent-soft [overflow-wrap:anywhere]">{email}</span>, on
               any device, and you&apos;re signed in there. It works once and expires in 15 minutes.</>
           )}
         </p>

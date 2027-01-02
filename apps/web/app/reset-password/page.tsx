@@ -19,7 +19,7 @@ export default async function Page() {
     <section className="mx-auto flex w-full max-w-[420px] flex-col gap-7 py-6 md:py-14">
       <header className="flex flex-col gap-2.5">
         <h1 className="text-balance text-[32px] font-bold leading-[1.05] tracking-[-0.02em] md:text-[40px]">Set a new password</h1>
-        {ok && <p className="text-[15px] leading-relaxed text-muted">For {user.email}. At least 8 characters.</p>}
+        {ok && <p className="text-[15px] leading-relaxed text-muted">For <span className="break-words [overflow-wrap:anywhere]">{user.email}</span>. At least 8 characters.</p>}{/* a long address wraps (Jan 2) */}
       </header>
       {ok ? (
         <ResetForm email={user.email} />
