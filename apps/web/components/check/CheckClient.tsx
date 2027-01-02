@@ -126,9 +126,11 @@ function linkNext(link: string): string {
  *  under a big "Check" button with nothing saying the rows are what to tap. It stands in the status row, which keeps its height. */
 /** `oneCheck`: on Free with today's check not yet used, and two or more of the bets found would use it (Jan 2). The list said "Tap one
  *  to check it"; a visitor tapped one to look, went Back, tapped the one they meant and met "You've used today's free check." Said
- *  before the tap, in words that stay true when Kalshi bets are in the list (those open their own page, and use no check). */
+ *  before the tap, in words that stay true when Kalshi bets are in the list (those open their own page, and use no check), and when
+ *  today's check has gone without this page knowing (review: used in another tab, on another device, on a parlay, or by someone else on
+ *  the same connection when signed out). It states the plan, and promises nothing about today. */
 export const foundText = (n: number, oneCheck = false) => (n === 1 ? "1 bet found. Tap it to check it."
-  : oneCheck ? `${n} bets found. Today's free check covers one.` : `${n} bets found. Tap one to check it.`);
+  : oneCheck ? `${n} bets found. Free checks one bet a day.` : `${n} bets found. Tap one to check it.`);
 /** How long after the last letter the rows are asked for. Long enough that a word typed at speed asks once. */
 export const TYPING_WAIT_MS = 250;
 /** Read out by a screen reader when the answer arrives. */
