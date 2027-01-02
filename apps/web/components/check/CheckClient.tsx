@@ -90,7 +90,7 @@ export function refusedText(status: number): string | null {
 /** The limit card for a signed-out visitor: what happened, and the free way on. */
 export const LIMIT_SIGNED_OUT = "Today's free check on this connection has been used. Sign up free to get your own check every day.";
 export const LIMIT_TRIAL_NOTE_OUT = "On Pro or Premium, your first 7 days are free. Cancel anytime.";
-export const LIMIT_TRIAL_NOTE = "New here? Your first 7 days are free. Cancel anytime.";
+export const LIMIT_TRIAL_NOTE = "Your first 7 days are free. Cancel anytime.";   // signed in, trial not used (trialOpen): known, so not the visitor's "New here?" (Jan 2)
 /** Who can still start a trial, as far as the browser knows (Plans' trialOffered; checkout decides again): a visitor or a Free account that has not had one. */
 export const trialOpen = (me: Pick<MeResponse, "user" | "tier" | "trialed" | "demo" | "billing"> | null): boolean =>
   !!me && !me.demo && me.billing && me.tier === "free" && !(me.user && me.trialed);

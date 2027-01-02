@@ -28,6 +28,12 @@ describe("Plans first paint", () => {
     expect(h).toContain(`href="/signup?next=${encodeURIComponent("/pricing?start=premium_yearly")}"`);
   });
 
+  it("signed in on Free with the trial still unused: the line is not the visitor's 'New here?' (Jan 2)", () => {
+    render(<Plans bodies={planBodies(15)} ctx={{ ...ctx, signedIn: true, trialed: false }} />);
+    for (const id of ["pro", "premium"]) expect(screen.getByTestId(`trial-note-${id}`).textContent).toMatch(/^Your first 7 days are free, then \$[\d.,]+ a year\. Cancel anytime\.$/);
+    expect(document.body.textContent).not.toContain("New here?");
+    cleanup();
+  });
   it("Start trial says how long the trial is, on the Yearly view the page opens on and on Monthly (Dec 23)", () => {
     render(<Plans bodies={planBodies(15)} ctx={ctx} />);
     for (const period of ["Yearly", "Monthly"]) {
