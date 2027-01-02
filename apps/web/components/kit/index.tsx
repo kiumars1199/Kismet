@@ -96,7 +96,10 @@ export function Switch({ checked, onChange, label: l }: { checked: boolean; onCh
 }
 
 /** Native <dialog> with a title and close button. Open while `open` is true. */
-export function Dialog({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+export function Dialog({ open, onClose: shut, title, children, locked = false }: { open: boolean; onClose: () => void; title: string; children: ReactNode; locked?: boolean }) {
+  // locked: something that can't be taken back is on its way (Delete account, Jan 2). Close, Escape, Back and a tap outside wait for it:
+  // shutting the window looked like calling it off, and its answer then had nowhere to show.
+  const onClose = () => { if (!locked) shut(); };
   const ref = useRef<HTMLDialogElement>(null);
   const openedAt = useRef(-Infinity);
   useBackCloses(open, onClose);
@@ -112,7 +115,9 @@ export function Dialog({ open, onClose, title, children }: { open: boolean; onCl
   }, [open]);
   return (
     <dialog
-      ref={ref} aria-label={title} onClose={onClose}
+      // A second Escape (or Back) shuts a window whatever the first was told (the browser allows one refusal): while locked it is opened
+      // again at once, or its answer would land in a shut window that "open" could no longer reopen (review, Jan 2).
+      ref={ref} aria-label={title} onClose={() => { if (locked && open) ref.current?.showModal(); else shut(); }} onCancel={(e) => { if (locked) e.preventDefault(); }}
       // a tap outside closes it, but not the second half of a double tap on the button that opened it: "+ Add a bet" tapped twice opened and shut at once (Dec 31)
       onClick={(e) => e.target === e.currentTarget && e.timeStamp - openedAt.current > 500 && onClose()}
       className="m-auto max-h-[90dvh] w-[min(560px,calc(100vw-24px))] overflow-y-auto rounded-card border border-border bg-surface p-0 text-text backdrop:bg-black/60"

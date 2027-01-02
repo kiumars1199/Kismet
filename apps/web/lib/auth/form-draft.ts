@@ -37,3 +37,16 @@ export function recallDraft(mode: string, kind = navigationKind(), now = Date.no
     return { email: d!.email!, tab: d!.tab!, mode };
   } catch { return null; }
 }
+
+/** The address typed on the OTHER form, when this one was reached by a tap inside the site (Jan 2): "Already have an account? Log in"
+ *  under Sign up opened an empty Log in, and the address had to be typed again, on a phone. Only the address follows, never the tab;
+ *  same 15 minutes, same tab of the browser. A fresh load of the page still starts empty. Read before recallDraft, which clears. */
+export function carriedEmail(mode: string, inSite: boolean, now = Date.now()): string {
+  if (!inSite) return "";
+  try {
+    const d = JSON.parse(window.sessionStorage.getItem(DRAFT_KEY) ?? "null") as Partial<AuthDraft & { at: number }> | null;
+    const sound = !!d && typeof d.email === "string" && d.email.length <= 320 && typeof d.mode === "string"
+      && typeof d.at === "number" && now >= d.at && now - d.at < DRAFT_MS;
+    return sound && d!.mode !== mode ? d!.email!.trim() : "";
+  } catch { return ""; }
+}

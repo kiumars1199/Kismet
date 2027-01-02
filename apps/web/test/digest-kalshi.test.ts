@@ -17,6 +17,15 @@ const team = (name: string, ask: number, topic = "sports.nba") =>
 afterEach(() => { state.on = true; _resetKalshiHome(); });
 
 describe("digestBets with Kalshi on", () => {
+  it("never both sides of one bet: the next one takes the place", async () => {
+    const golf = (who: string, ask: number) => [`KXPGATOUR-MAST27-${who.slice(0, 4).toUpperCase()}`, "2027 The Masters Champion", who, "sports.golf", "KXPGATOUR", ask - 1, ask, ask, 1000, SCAN + 90 * 86400] as unknown as Tuple;
+    state.rows = [golf("Scottie Scheffler", 19), golf("Rory McIlroy", 9)];
+    _resetKalshiHome();
+    const s = await getStore();
+    const titles = (await digestBets({ live: s, free: s }, "pro", "u1", ["sports.golf"])).map((b) => b.title);
+    expect(titles.filter((t) => t.includes("Scheffler"))).toEqual(["Golf · 2027 The Masters Champion: not Scottie Scheffler"]);
+    expect(titles).toContain("Golf · 2027 The Masters Champion: Rory McIlroy");
+  });
   it("lists Kalshi's bet once, titled and priced like its card; the email reads clean", async () => {
     state.rows = [team("Denver", 80), team("Utah", 21)];
     _resetKalshiHome();

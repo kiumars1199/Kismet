@@ -8,7 +8,7 @@ let row: Profile;
 const patch = vi.fn(async (p: Partial<Profile>) => (row = { ...row, ...p }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace() {} }) }));
 vi.mock("@/lib/repo", () => ({ DEMO_MODE: true, repoReady: Promise.resolve(), isRepoReady: () => true, getRepo: () => ({ profile: { patch }, profileSnapshot: () => row }) }));
-vi.mock("@/lib/repo/hooks", () => ({ useProfile: () => row }));
+vi.mock("@/lib/repo/hooks", () => ({ useProfile: () => row, useRepoReady: () => true }));
 vi.mock("@/components/settings/TopicsPicker", () => ({ TopicsPicker: () => null }));
 const { Onboarding } = await import("@/components/onboarding/Onboarding");
 

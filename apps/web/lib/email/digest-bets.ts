@@ -28,15 +28,18 @@ export async function digestBets(stores: DigestStores, tier: Tier, userId: strin
   const store = paid ? stores.live : freeView(stores.free);
   const honest = honestList(store.meta);
   const rows: ApiRow[] = [];
+  /** The first `n` of a range that are not the other side of a bet already in the email: "not Scottie Scheffler · pays 1.19x" stood above "Scottie Scheffler ·
+   *  pays 4.98x", to anyone with golf picked (Jan 2). */
+  const add = (from: readonly ApiRow[], n: number) => rows.push(...from.filter((r) => !rows.some((x) => x.market.id === r.market.id)).slice(0, n));
   // M2b: the top of each payout range of the home's own list (2 + 2 + 1), most likely first, the same for everyone with these topics
-  const ranged = RANGES.map((r, i) => FilterState.parse({ view: "flags", strict_tier: true, pays_min: r.min, pays_max: r.max, sort: BY_CHANCE, group_by_event: false, page_size: i === 2 ? 1 : 2, ...(topics.length ? { topics } : {}) }));
+  const ranged = RANGES.map((r) => FilterState.parse({ view: "flags", strict_tier: true, pays_min: r.min, pays_max: r.max, sort: BY_CHANCE, group_by_event: false, page_size: MAX_DIGEST_BETS, ...(topics.length ? { topics } : {}) })), count = [2, 2, 1];
   const key = `u:${userId}`;
   // Today lists Kalshi's bets, whatever Polymarket has (Dec 22: this email still listed Polymarket's). undefined: no Kalshi data, or that default is off
   const kalshi = kalshiHomeDefault() ? await Promise.all(ranged.map((f) => kalshiListBody(store, { ...f, venue: "kalshi" }, tier, key).catch(() => undefined))) : [];
   if (kalshi.some(Boolean)) {
-    kalshi.forEach((page, i) => rows.push(...(page?.rows ?? []).slice(0, ranged[i]!.page_size)));
+    kalshi.forEach((page, i) => add(page?.rows ?? [], count[i]!));
   } else if (honest) {   // nothing on Polymarket validates
-    for (const f of ranged) rows.push(...((await listBody(store, f, tier, key))?.rows ?? []).slice(0, f.page_size));
+    for (const [i, f] of ranged.entries()) add((await listBody(store, f, tier, key))?.rows ?? [], count[i]!);
   } else {
     const f = FilterState.parse({ view: "flags", tier: "best", page_size: MAX_DIGEST_BETS, ...(topics.length ? { topics } : {}) });
     rows.push(...((await listBody(store, f, tier, key))?.rows ?? []));

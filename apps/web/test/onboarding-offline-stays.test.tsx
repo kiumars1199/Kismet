@@ -9,7 +9,7 @@ let failSave = false;
 const patch = vi.fn(async () => { if (failSave) throw new TypeError("Failed to fetch"); return { favorite_topics: [] }; });
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
 vi.mock("@/lib/repo", () => ({ DEMO_MODE: true, repoReady: Promise.resolve(), isRepoReady: () => true, getRepo: () => ({ profile: { patch }, profileSnapshot: () => ({ onboarded_at: null, default_stake_usd: 25 }) }) }));
-vi.mock("@/lib/repo/hooks", () => ({ useProfile: () => ({ favorite_topics: [], default_stake_usd: 25 }) }));
+vi.mock("@/lib/repo/hooks", () => ({ useProfile: () => ({ favorite_topics: [], default_stake_usd: 25 }), useRepoReady: () => true }));
 vi.mock("@/components/settings/TopicsPicker", () => ({ TopicsPicker: () => null }));
 
 const { Onboarding, OFFLINE_TEXT } = await import("@/components/onboarding/Onboarding");
