@@ -61,6 +61,10 @@ function numbersOf(legs: ComboLeg[]): ComboNumbers | null {
 }
 
 type Placed = Pick<ComboLeg, "eventId" | "game" | "event">;
+const gameName = (a: string, b: string): string => {
+  const short = a.length <= b.length ? a : b, game = short.split(": ")[0]!;   // Kalshi's "Boston vs Utah: Points" and "Boston vs Utah: Spread": neither is the game's own (Jan 2)
+  return game !== short && a.startsWith(`${game}: `) && b.startsWith(`${game}: `) ? game : short;
+};
 /** Legs by game, else by event. By the event's id alone, "Colts to win" and a Colts touchdown (two events, one game) were scored together, their
  *  chances multiplied (Dec 28). `event`: the shortest of their names, the game's own ("Colts vs. Texans", not "... - Player Props"). */
 function byGame<T extends Placed>(legs: T[]): { event: string; legs: T[] }[] {
@@ -69,7 +73,7 @@ function byGame<T extends Placed>(legs: T[]): { event: string; legs: T[] }[] {
     const key = l.game ?? l.eventId, e = by.get(key);
     if (!e) { by.set(key, { event: l.event, legs: [l] }); continue; }
     e.legs.push(l);
-    if (l.event.length < e.event.length) e.event = l.event;
+    if (l.event !== e.event) e.event = gameName(e.event, l.event);
   }
   return [...by.values()].filter((e) => e.legs.length > 1);
 }
@@ -97,7 +101,7 @@ function weakerOfPair(legs: AdviceLeg[], pair: AdviceLeg[]): AdviceLeg | null {
  *  (one line per event; the weaker leg is named once the legs are scored, and left out when they are equal or not scored yet). */
 export function sameEventAdvice(legs: AdviceLeg[]): string[] {
   return byGame(legs).map((e) => {
-    const event = cleanEventLine(e.event);
+    const event = cleanEventLine(e.event).replace(/\?$/, "");   // "the two Fed decision in Jan 2027? bets"
     if (e.legs.length !== 2) return `Keep one of the ${e.legs.length} ${event} bets and drop the rest.`;
     const weak = weakerOfPair(legs, e.legs);
     return `Drop one of the two ${event} bets.${weak?.question ? ` "${weak.question}" (${weak.outcome}) is the weaker one.` : ""}`;
