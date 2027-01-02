@@ -2,11 +2,12 @@ import { describe, expect, it, vi } from "vitest";
 
 let signedIn = false;
 const getUser = vi.fn(async () => ({ data: { user: signedIn ? { id: "u1" } : null } }));
+const exchange = vi.fn();
 const verifyOtp = vi.fn(async () => ({ data: { user: null }, error: { message: "bad" } }));
 vi.mock("@/lib/auth/server", async (orig) => ({
   ...(await orig<typeof import("@/lib/auth/server")>()),
   authEnabled: () => true,
-  supabaseServer: async () => ({ auth: { verifyOtp, exchangeCodeForSession: vi.fn(), getUser } }),
+  supabaseServer: async () => ({ auth: { verifyOtp, exchangeCodeForSession: exchange, getUser } }),
 }));
 const { GET, POST } = await import("@/app/auth/callback/route");
 
@@ -133,6 +134,13 @@ describe("a link the account service held back (429) is not called dead", () => 
     const to = await open("/bets");
     expect(to).toContain("/login?error=held&next=%2Fbets");
     expect(to).not.toContain("error=link");
+  });
+  it("Google's way back (a code, no emailed link) held: the plain 'too many tries', not 'the link in your email'", async () => {
+    exchange.mockResolvedValueOnce({ data: { user: null }, error: { name: "AuthApiError", status: 429, message: "over_request_rate_limit" } });
+    const res = await GET(new Request("https://kismetodds.com/auth/callback?code=abc&next=/bets"));
+    const to = res.headers.get("location")!;
+    expect(to).toContain("/login?error=rate&next=%2Fbets");
+    expect(to).not.toContain("held");
   });
   it("a held password-reset link carries no page to go to (that page works only right after a link)", async () => {
     verifyOtp.mockResolvedValueOnce({ data: { user: null }, error: { name: "AuthApiError", status: 429, message: "over_request_rate_limit" } } as never);
