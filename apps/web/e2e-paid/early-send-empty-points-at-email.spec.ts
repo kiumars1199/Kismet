@@ -23,3 +23,21 @@ for (const path of ["/signup", "/login"]) {
     await expect(page.getByRole("alert").filter({ hasText: /\S/ })).toHaveCount(0);      // pointed at, not told off (the framework's own empty announcer does not count)
   });
 }
+
+test("someone already typing their password when the code arrives is left where they are", async ({ page }) => {
+  test.setTimeout(90_000);
+  let release: () => void = () => {};
+  const held = new Promise<void>((r) => { release = r; });
+  await page.route("**/_next/static/chunks/**", async (route) => { await held; await route.continue(); });
+  await page.goto("/login", { waitUntil: "commit" });
+  await page.getByTestId("early-send").click();
+  const pw = page.locator("input").and(page.getByLabel("Password", { exact: true }));
+  await pw.click();
+  await pw.pressSequentially("half");
+  release();
+  await expect(page.getByRole("button", { name: "Log in", exact: true })).toHaveAttribute("type", "submit", { timeout: 45_000 });
+  await expect(pw).toBeFocused();
+  await pw.pressSequentially(" done");
+  await expect(pw).toHaveValue("half done");
+  await expect(page.getByLabel("Email", { exact: true })).toHaveValue("");
+});
