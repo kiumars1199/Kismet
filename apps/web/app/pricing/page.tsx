@@ -20,6 +20,7 @@ import { SITE } from "@/lib/site";
 import { FREE_BETS_EXPLAINED, FREE_BETS_LINE, quota } from "@/lib/entitlements";
 import { CONNECTOR_NAME, connectorAllowance } from "@/lib/connector-plan";
 import { HONEST_LINE, noPicks } from "@/lib/zeroPicks";
+import { refundShort } from "@/lib/refund-short";
 
 export const dynamic = "force-static";   // T-295: prerendered + revalidated (lib/static-routes.ts); signed in: app/signed-in/*
 export const revalidate = 300;
@@ -55,6 +56,8 @@ const pricingFaq = (delay: number): { q: string; a: React.ReactNode }[] => [
   // Through Log in (Jan 1), as the legal pages do: this page is the same for everyone, and pointed straight at /account a visitor who
   // was not signed in landed on "Create your free account". Log in passes anyone signed in straight on.
   { q: "Can I cancel any time?", a: <>Yes. Open your <Link href={authEnabled() ? ACCOUNT_VIA_LOGIN : "/account"} className="text-accent-hover underline underline-offset-4">account page</Link> and choose <strong>Manage billing or cancel</strong>. You keep your plan until the end of the period you paid for.</> },
+  // Jan 2: the policy refunds a first payment asked for within 7 days, and Pricing never said so or linked it.
+  { q: "Can I get a refund?", a: <>{refundShort(SITE.refundPolicy) ?? "It depends on when you ask."} The <Link href="/refunds" className="text-accent-hover underline underline-offset-4">refund policy</Link> has the details.</> },
   { q: "Do these bets usually win?", a: HIT_RATE_VS_PROFIT },
   { q: "Is this betting advice?", a: `No. Kismet is market analytics, based on how past markets settled. ${sameForEveryone(delay)} Any single bet can lose.` },
   { q: "Do you place bets for me?", a: tradingEnv()
