@@ -18,4 +18,4 @@ export function availabilityLine(venue: VenueKey, stateName: string | null, stat
  *  bet?')", and a Kalshi bet then said "Check Kalshi for Texas" for every state: we have no verified state-by-state list for Kalshi, so no state
  *  is marked either way. The promise now says which bets get an answer. A test holds it to config/venue-availability.json: the day a
  *  Kalshi state is verified, it fails and this sentence is rewritten. */
-export const STATE_PROMISE = "Polymarket bets then show whether you can place them there. We don't have a state list for Kalshi, so its bets say to check with Kalshi.";
+export const STATE_PROMISE = "Polymarket bets then show whether you can place them there. For Kalshi bets, check with Kalshi.";
