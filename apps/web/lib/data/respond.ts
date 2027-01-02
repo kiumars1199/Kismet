@@ -25,6 +25,8 @@ import { rangePays } from "@/lib/betFigures";
 import { eachOf, severalAsked } from "@/lib/check/several";
 import { teamPlays } from "@/lib/check/named-side";
 import { withoutNumber } from "@/lib/check/without-number";
+import { withoutOdds } from "@/lib/check/typed-odds";
+import { asksNothing } from "@/lib/check/asks-nothing";
 import { byRank, hasEdge } from "./edge";
 export { freeUsOn };
 import { delayMin, rowCap } from "@/lib/settings-core";
@@ -260,6 +262,14 @@ function marketsPageUncached(store: Store, f: FilterState, listOnly = false): Ma
     }
   }
   if (page.total === 0 && f.q) page = teamsTogether(page, f, (q) => apply(store, { ...f, q, page: 1 }, undefined, undefined, opts)) ?? page;
+  // "henry 2 tds", "bills playoffs" (Jan 2): found in Check a bet and on Kalshi, and nothing here. The same words without the number, the odds or "playoffs", and it says so
+  const bare = page.total === 0 && f.q ? withoutNumber(f.q, f.tz) ?? withoutOdds(f.q) : undefined;
+  // not when the bet typed is open and only outside the payout range picked: nothing stands in for it
+  const hidden = bare && (f.pays_min || f.pays_max) ? apply(store, { ...f, pays_min: undefined, pays_max: undefined, page: 1 }, undefined, undefined, opts).total > 0 : false;
+  if (bare && !hidden && !asksNothing(bare, store.search.cities)) {
+    const tried = apply(store, { ...f, q: bare }, undefined, undefined, opts);
+    if (tried.total) page = { ...tried, search: { chips: orig?.chips ?? [], relaxed: `No bet in this list matches “${f.q!.trim()}” right now. Showing “${bare}” instead.` } };
+  }
   const { parsed: _parsed, ...rest } = page;
   let start = 0;
   const groups = rest.groups?.map(({ rows, best: _best, ...g }) => {
