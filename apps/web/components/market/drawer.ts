@@ -17,6 +17,10 @@ export function drawerHref(marketId: string, side?: 0 | 1, current?: string | UR
 export const betHref = (marketId: string, side: 0 | 1 | undefined, pathname: string, current?: string | URLSearchParams): string =>
   marketId.startsWith(KALSHI_ID_PREFIX) ? `/m/${encodeURIComponent(marketId)}${side === undefined ? "" : `?side=${side}`}` : pathname + drawerHref(marketId, side, current);
 
+/** `scroll` for a link made by betHref or eventHref: a page of its own opens at its top, a drawer leaves the list where it is. Jan 2: a Kalshi bet tapped
+ *  far down My list opened at the bottom of its page, its title and price out of sight. */
+export const opensPage = (href: string): boolean => /^\/(m\/|bets$)/.test(href);
+
 // The address is read when the card is tapped. Read while drawing, it drew every card again (194 on All bets) before the bet showed: 0.65 s on a slow phone (Dec 31).
 const open = (marketId: string, side?: 0 | 1) => softNav(location.pathname + drawerHref(marketId, side, location.search));
 const close = () => {

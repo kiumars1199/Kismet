@@ -7,7 +7,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { beforeClose } from "@/components/market/labels";
-import { betHref, drawerHref } from "@/components/market/drawer";
+import { eventHref } from "@/components/alerts/eventHref";
+import { betHref, drawerHref, opensPage } from "@/components/market/drawer";
 import { fetchCurve, fetchFlags, fetchMarkets, fetchRow, type ApiRow, type Curve, type StoreMarket } from "@/lib/api";
 import { DASH, edge, money, pct, price, ret, sideEdge, formatCount, timeIsStart } from "@/lib/format";
 import { betQuote } from "@/lib/betFigures";
@@ -243,7 +244,7 @@ function Watchlist() {
         const name = !snap.question ? `Market ${w.market_id}` : !snap.outcome ? snap.question : w.market_id.startsWith(KALSHI_ID_PREFIX) ? kalshiTitle(snap.question, snap.outcome) : loggedTitle(snap.question, snap.outcome, w.side_index === 1 || snap.saved_side === 1 ? 1 : 0, null);
         return (
           <li key={w.id}>
-            <Link href={betHref(w.market_id, w.side_index ?? undefined, pathname)} scroll={false} className="flex items-center justify-between gap-3 py-2.5 text-sm hover:text-accent-hover">
+            <Link href={betHref(w.market_id, w.side_index ?? undefined, pathname)} scroll={opensPage(betHref(w.market_id, undefined, pathname))} className="flex items-center justify-between gap-3 py-2.5 text-sm hover:text-accent-hover">
               <span className="line-clamp-3 min-w-0 break-words">{name}</span>
               <span className="flex-none text-muted tabular-nums">{priceNow(w.market_id, w.side_index ?? undefined, snap, now?.get(w.market_id))}</span>
               {w.market_id.startsWith(KALSHI_ID_PREFIX) && <LinkPending late />}
@@ -305,7 +306,7 @@ function AlertsInbox() {
         const p = (e.payload ?? {}) as { title?: string; message?: string };
         return (
           <li key={e.id}>
-            <Link href={e.market_id === "weekly" ? "/bets" : betHref(e.market_id, e.side_index ?? undefined, pathname)} scroll={false} className="block py-2.5 text-sm hover:text-accent-hover">
+            <Link href={eventHref(e, pathname)} scroll={opensPage(eventHref(e, pathname))} className="block py-2.5 text-sm hover:text-accent-hover">
               <span className={`line-clamp-3 break-words ${e.read_at ? "" : "font-semibold"}`}>{p.title ?? e.market_id}</span>
               <span className="block truncate text-xs text-muted">{p.message}</span>
               {e.market_id.startsWith(KALSHI_ID_PREFIX) && <LinkPending late />}
