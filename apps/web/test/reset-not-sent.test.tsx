@@ -3,7 +3,7 @@
 // never left the phone, and the person waited for an email nobody had asked for (Dec 25). It says so now, and offers no "Open Gmail".
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { LoginForm, RESET_NOT_SENT, RESET_SENT } from "@/components/auth/LoginForm";
+import { LoginForm, OUR_SIDE, RESET_NOT_SENT, RESET_SENT } from "@/components/auth/LoginForm";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), useSearchParams: () => new URLSearchParams("") }));
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -28,7 +28,9 @@ it("no connection: it was not sent, and the page says so", async () => {
 
 it.each([500, 502, 503])("the server failed (%i): not sent either", async (status) => {
   forgot(() => Promise.resolve(new Response("<html>bad gateway</html>", { status })));
-  await waitFor(() => expect(said()).toContain(RESET_NOT_SENT));
+  // Jan 2: our server answered, so the person's connection is not blamed for it
+  await waitFor(() => expect(said()).toContain(`Couldn't send the reset link. ${OUR_SIDE}`));
+  expect(said()).not.toContain("Check your connection");
   expect(screen.queryByText(RESET_SENT)).toBeNull();
 });
 
