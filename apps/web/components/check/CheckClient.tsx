@@ -133,7 +133,10 @@ function linkNext(link: string): string {
  *  before the tap, in words that stay true when Kalshi bets are in the list (those open their own page, and use no check), and when
  *  today's check has gone without this page knowing (review: used in another tab, on another device, on a parlay, or by someone else on
  *  the same connection when signed out). It states the plan, and promises nothing about today. */
-export const foundText = (n: number, oneCheck = false) => (n === 1 ? "1 bet found. Tap it to check it."
+// locked (Jan 2): signed out, every row found is one that opens only after a sign-up (each says so), and the line above them still said
+// "Tap it to check it." The tap goes to the sign-up page, so the line says that.
+export const foundText = (n: number, oneCheck = false, locked = false) => (locked ? (n === 1 ? "1 bet found. It opens after a free sign-up." : `${n} bets found. They open after a free sign-up.`)
+  : n === 1 ? "1 bet found. Tap it to check it."
   : oneCheck ? `${n} bets found. Free checks one bet a day.` : `${n} bets found. Tap one to check it.`);
 /** How long after the last letter the rows are asked for. Long enough that a word typed at speed asks once. */
 export const TYPING_WAIT_MS = 250;
@@ -595,7 +598,7 @@ export function CheckClient({ limitedNow = false, limitedOut = false, noSession 
 
       {/* one fixed-height status row so loading never shifts the page */}
       {/* rows that arrive while typing came from no tap: a screen reader hears how many there are (not shown: the rows are the sighted answer) */}
-      <div className="min-h-6 text-[13px] text-muted" role="status" aria-live="polite">{busy || awaitingOpened ? "Looking it up…" : hits.length > 0 && !showing ? <span data-testid="check-found">{foundText(hits.length, freeKnown && left !== 0 && hits.filter((h) => !h.id.startsWith(KALSHI_ID_PREFIX)).length > 1)}</span>
+      <div className="min-h-6 text-[13px] text-muted" role="status" aria-live="polite">{busy || awaitingOpened ? "Looking it up…" : hits.length > 0 && !showing ? <span data-testid="check-found">{foundText(hits.length, freeKnown && left !== 0 && hits.filter((h) => !h.id.startsWith(KALSHI_ID_PREFIX)).length > 1, (me ? signedOutHere : limitedOut || noSession) && hits.every((h) => h.id.startsWith(KALSHI_ID_PREFIX)))}</span>
         /* read out when the answer lands (Dec 27): a screen reader heard "Looking it up…" and then nothing; the result itself is not a live region */
         : showing ? <span className="sr-only" data-testid="check-answer-said">{found?.kind === "limit" ? ANSWER_LIMIT : sideSaid || ANSWER_READY}</span> : ""}</div>
 
