@@ -6,6 +6,7 @@ import { Ago } from "@/components/clock";
 import { startTransition, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { fetchEventListed, groupRows, type ApiGroup, type ApiRow, type MarketsResponse } from "@/lib/api";
 import { emptyList } from "@/lib/filters/empty";
+import { otherDays } from "@/lib/check/without-day";
 import { NO_KALSHI_FILTERS, kalshiFiltered, kalshiPill } from "@/lib/filters/kalshiList";
 import { useBackToCard } from "@/lib/backToCard";
 import { defaultState } from "@/lib/filters/state";
@@ -96,6 +97,8 @@ export function MarketsScreener({ initial, scannedAt, kalshiOn }: { initial?: Ma
   // every list on the page counts: a search whose only bets are on Kalshi, or not priced yet, read "0 bets match" above them (Dec 24)
   const found = (data?.total ?? 0) + (data?.kalshi?.total ?? 0) + (data?.unpriced?.total ?? 0);
   const empty = emptyList(state, data?.facets?.chance?.long);
+  // "kentucky tonight" with Kentucky's next game on Tuesday said "Try other words" (Jan 2). Offered, not listed as if it were tonight's, as Check a bet does
+  const otherDay = data && !found ? otherDays(state.q) : undefined;
 
   // QA-A #46: the scan the rows on screen come from; the header pill names the same one
   const scanned = data?.scanned_at ?? scannedAt ?? meta?.meta.scanned_at;
@@ -182,6 +185,8 @@ export function MarketsScreener({ initial, scannedAt, kalshiOn }: { initial?: Ma
 
         {error && !data ? (
           <ErrorState onRetry={sc.retry} error={error} />
+        ) : otherDay ? (
+          <EmptyState title="No open bets for that day" line="There may be some on another day." onReset={() => set({ q: otherDay })} resetLabel={`Search "${otherDay}" for any day`} />
         ) : data?.kalshi && state.venue === "kalshi" ? (
           data.kalshi.total === 0 ? (
             <EmptyState title="No Kalshi bets match" line="Try other words or clear the filters." onReset={() => set({ q: undefined, topics: undefined, categories: undefined, ...NO_KALSHI_FILTERS })} resetLabel="Clear search and filters" />

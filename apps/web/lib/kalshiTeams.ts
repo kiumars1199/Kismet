@@ -1,6 +1,7 @@
 // Kalshi names US teams by city ("Denver", "Los Angeles L"), never by nickname, so a search for "lakers" or "chiefs" found no Kalshi bet
 // (Dec 24). The nickname comes from the league and the team code in the ticker, and is only added to the searchable text: names shown on the
 // site stay Kalshi's own, but for a city with two teams (plainTeams below). A code that isn't here adds nothing.
+import { polySchoolWords } from "@/lib/collegeTeams";
 import { SEASON_WORD } from "@/lib/search/spelling";
 import { SMALL_SPORTS } from "@/lib/smallSports";
 
@@ -119,6 +120,8 @@ const CODE_WORDS = new Set(Object.values(CODES).flatMap((t) => Object.values(t))
 const CODE_OF = Object.fromEntries(Object.entries(CODES).map(([league, teams]) => [league, new RegExp(`\\b(?:${Object.keys(teams).join("|")})\\b`, "gi")]));
 /** Those cities and letters, for a Polymarket bet of that league. */
 export function teamCities(niche: string, text: string): string[] {
+  const schools = polySchoolWords({ niche, event: text });   // "uga" in Check a bet is Georgia to win, not the team they play (Jan 2)
+  if (schools.length) return schools;
   const named = (is: RegExp | undefined, of: Record<string, string> | undefined) => (is && text.match(is) ? text.match(is)!.map((t) => of![t.toLowerCase()]!) : NONE);
   const found = [...named(CITY_OF[niche], CITIES[niche]), ...named(CODE_OF[niche], CODES[niche])];
   return found.length ? [...new Set(found)] : NONE;
