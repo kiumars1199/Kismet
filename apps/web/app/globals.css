@@ -259,6 +259,12 @@ body:has(> [data-testid="opening"]) footer { display: none; }
   .compare-fit thead th [data-price] { white-space: nowrap; hyphens: manual; }
 }
 
+/* Setup reloaded on step 2 or 3 before its code has started: the first step is not shown in its place (components/onboarding/
+   Onboarding.tsx). One quiet line stands there instead; the step takes over when the code arrives. A browser without :has() shows the
+   first step for that moment, as before. */
+[data-setup]:not([data-ready]):has(> [data-step-mark]:target) > :not([data-step-mark]) { visibility: hidden; }
+[data-setup]:not([data-ready]):has(> [data-step-mark]:target)::before { content: "One moment…"; color: var(--muted); font-size: 15px; }
+
 /* Printing (Jan 2). There were no print styles: Terms or Refunds printed its near-white text on white paper (browsers leave
    backgrounds out), with the bottom bar stamped over the words on every sheet. On paper the page takes the light theme's colours
    (the same values as [data-theme="light"] above: keep the two in step), drops whatever is fixed to the screen, and un-sticks the rest. */

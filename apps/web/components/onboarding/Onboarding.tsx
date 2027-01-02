@@ -170,6 +170,13 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
   const unchosen = !stakePicked && neverChosen(profile);
   const usual = unchosen ? DEFAULT_PROFILE.default_stake_usd : profile.default_stake_usd;
   const [error, setError] = useState<string | null>(null);
+  // "You're offline…" goes when the connection is back (Jan 2): it stayed under the heading after reconnecting and followed the person
+  // to the other steps, still telling them to check a connection that was fine. Only that line: a save that failed keeps its own.
+  useEffect(() => {
+    const back = () => setError((e) => (e === OFFLINE_TEXT ? null : e));
+    addEventListener("online", back);
+    return () => removeEventListener("online", back);
+  }, []);
 
   async function finish(skipped: boolean) {
     if (started.current) return;
@@ -285,7 +292,14 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
     `flex min-h-12 items-center rounded-button border px-4 py-3 text-left text-sm ${on ? "border-accent bg-accent-bg text-accent" : "border-border bg-input text-soft hover:border-accent-border hover:text-text"}`;
 
   return (
-    <section className="mx-auto flex max-w-3xl flex-col gap-8 py-4 md:py-8">
+    <section data-setup="" data-ready={ready || undefined} className="mx-auto flex max-w-3xl flex-col gap-8 py-4 md:py-8">
+      {/* A reload on step 2 or 3, on a slow phone (Jan 2): the server cannot see "#step-2", so "Step 1 of 3" stood there with nothing
+          ticked for 4 s, until the code started and jumped to the right step. It read as the choices being lost. These two marks let
+          the stylesheet see the address (:target) and hold the wrong step back until the code is here (globals.css). Fixed at the
+          top of the screen, so the browser going to the mark scrolls nothing. They go once the code is here: left in, the phone's
+          Back onto "#step-2" was the browser going to the mark, and it took the focus the step's heading had just been given. */}
+      {!ready && <span id="step-2" data-step-mark="" aria-hidden className="pointer-events-none fixed left-0 top-0 h-0 w-0" />}
+      {!ready && <span id="step-3" data-step-mark="" aria-hidden className="pointer-events-none fixed left-0 top-0 h-0 w-0" />}
       <div className="flex items-center justify-between gap-4">
         <div className="flex flex-1 items-center gap-2" role="progressbar" aria-valuemin={1} aria-valuemax={3} aria-valuenow={step + 1} aria-label={`Step ${step + 1} of 3`}>
           {STEPS.map((_, i) => <span key={i} className={`h-1.5 flex-1 rounded-full ${i <= step ? "bg-accent" : "bg-track"}`} />)}
