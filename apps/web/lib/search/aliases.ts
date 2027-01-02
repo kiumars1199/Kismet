@@ -10,6 +10,9 @@ export const TEXT_ALIASES: Record<string, string> = {
   "la coruna": "la coruna",   // kept whole: "la" is Los Angeles, and it listed the Lakers (Dec 29)
   "table tennis": "table tennis",   // kept whole: its own sport, not tennis (Dec 29)
   psg: "paris saint-germain",
+  // Jan 2, kept whole: "texas tech" was Texas and the topic Tech, and found nothing in Check a bet
+  ...Object.fromEntries(["texas", "georgia", "virginia", "louisiana", "tennessee"].map((t) => [`${t} tech`, `${t} tech`])),
+  "golden state": "warriors", "golden state warriors": "warriors", "golden state valkyries": "valkyries",   // the games say "Warriors": "golden state" began with "Rockets to beat Warriors"
   real: "real madrid", "real madrid": "real madrid",
   "real gdp": "gdp",   // Dec 30: Kalshi's own title, "US real GDP growth in Q4 2026?", was read as Real Madrid and found nothing on Today
   nyc: "new york", "new york city": "new york",
