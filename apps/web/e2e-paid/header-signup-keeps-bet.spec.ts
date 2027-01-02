@@ -11,7 +11,7 @@ test("sign up from a bet on Check a bet: after the email link and setup, back on
   await page.goto("/check?m=6417673&side=1");
   await expect(page.getByTestId("chk-mult")).toBeVisible({ timeout: 30_000 });
   const signup = page.getByTestId("header-signup");
-  await expect(signup).toHaveAttribute("href", "/signup?next=%2Fcheck");
+  await expect(signup).toHaveAttribute("href", "/signup");   // the link itself stays the ready-made page; the bet is added on the tap
   await signup.click();
   await expect(page).toHaveURL(/\/signup\?next=%2Fcheck%3Fm%3D6417673%26side%3D1/, { timeout: 30_000 });   // the bet and side went along
   await page.getByLabel("Email", { exact: true }).fill(email);
@@ -29,9 +29,11 @@ test("sign up from a bet on Check a bet: after the email link and setup, back on
   expect(((await (await page.request.get("/api/me")).json()) as { user?: { email?: string } }).user?.email).toBe(email);
 });
 
-test("from everywhere else Sign up is plain /signup: a new account starts on Today", async ({ page }) => {
-  for (const from of ["/", "/pricing", "/about", "/results"]) {
+test("with nothing to come back to (homepage, Pricing, an empty Check a bet) Sign up is plain /signup", async ({ page }) => {
+  for (const from of ["/", "/pricing", "/check"]) {
     await page.goto(from);
-    await expect(page.getByTestId("header-signup"), from).toHaveAttribute("href", "/signup");
+    await page.waitForTimeout(1_500);
+    await page.getByTestId("header-signup").click();
+    await expect(page, from).toHaveURL(/\/signup$/, { timeout: 30_000 });
   }
 });

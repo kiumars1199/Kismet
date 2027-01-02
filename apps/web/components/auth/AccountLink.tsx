@@ -37,13 +37,13 @@ export function AccountLink({ signedOutHint = false, hint = null }: { signedOutH
     e.preventDefault();
     push(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
   };
-  // "Sign up" does the same from a bet someone is looking at (Jan 2). It went to Today: a visitor who checked a bet and then tapped
+  // "Sign up" does the same from a bet or a search on Check a bet (Jan 2). It went to Today: a visitor who checked a bet and then tapped
   // Sign up had to search for the bet again, while "Log in" beside it, and the sign-up link in the limit card, both came back to it.
-  // Only from Check a bet and a bet's own page: from anywhere else a new account starts on Today, as before.
-  const keep = /^\/(check|m)(\/|$)/.test(path) ? path : "";
-  const signupHref = keep ? `/signup?next=${encodeURIComponent(keep)}` : "/signup";
+  // Only from Check a bet, and only with something to come back to (what follows the "?"): the link itself stays plain /signup, the
+  // page made ahead of time, and from anywhere else a new account starts on Today, as before. Not from a bet's own page (review): the
+  // sign-up page names the bet from the address, and a shared link's or an ended bet's address would name the wrong one or none.
   const toSignup = (e: MouseEvent<HTMLAnchorElement>) => {
-    if (!keep || !window.location.search || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    if (path !== "/check" || !window.location.search || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
     e.preventDefault();
     push(`/signup?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
   };
@@ -51,7 +51,7 @@ export function AccountLink({ signedOutHint = false, hint = null }: { signedOutH
     <>
       {opening}
       {!onLogin && <Link href={loginHref} onClick={toLogin} className="flex min-h-11 flex-none items-center whitespace-nowrap rounded-button px-2 text-sm font-medium text-muted hover:text-text sm:px-2.5">Log in<LinkPending late /></Link>}
-      {!onSignup && <Link href={signupHref} onClick={toSignup} data-testid="header-signup" className="flex min-h-11 flex-none items-center whitespace-nowrap rounded-button bg-accent px-3.5 text-sm font-bold text-on-accent hover:bg-accent-hover">Sign up<LinkPending late /></Link>}
+      {!onSignup && <Link href="/signup" onClick={toSignup} data-testid="header-signup" className="flex min-h-11 flex-none items-center whitespace-nowrap rounded-button bg-accent px-3.5 text-sm font-bold text-on-accent hover:bg-accent-hover">Sign up<LinkPending late /></Link>}
     </>
   );
 }
