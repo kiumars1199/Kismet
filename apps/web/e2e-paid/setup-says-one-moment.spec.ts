@@ -28,6 +28,7 @@ test("setup with its code held back says 'One moment…' after a moment, and sto
   const line = page.getByTestId("setup-wait");
   await line.waitFor({ state: "attached" });
   const bar = page.getByTestId("onboarding-bar");
+  await expect(bar).toBeVisible();   // in the page, but not laid out until its styles are in: measured before that it has no size (Jan 2, CI)
   const before = await bar.boundingBox();
   expect(await line.evaluate((el) => getComputedStyle(el).visibility)).toBe("hidden");   // not at once: a fast phone never sees it
   await expect(line).toBeVisible({ timeout: 5_000 });

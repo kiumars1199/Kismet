@@ -4,7 +4,7 @@ import { z } from "zod";
 import { sameOrigin } from "@/lib/auth/server";
 import { readJson, TOO_LARGE, tooLarge } from "@/lib/body";
 import { notFound, withTier } from "@/lib/data/respond";
-import { isOpenIn, NOT_OPEN } from "@/lib/check/open";
+import { isOpenIn, noBet, NOT_OPEN } from "@/lib/check/open";
 import { MAX_LINK, parseLink, resolveLink } from "@/lib/check/parse-link";
 import { buildLeg } from "@/lib/check/response";
 import { kalshiLinkHits } from "@/lib/check/kalshi-find";
@@ -45,7 +45,7 @@ export async function POST(req: Request) {
     }
     let market = id ? (store.byId.get(id) ?? store.flagsById.get(id)) : undefined;
     if (pasted) market = resolveLink(pasted, store) ?? undefined;
-    if (!market || !isOpenIn(market, store)) return Response.json({ error: NOT_OPEN, code: "not_found" }, { status: 404 });
+    if (!market || !isOpenIn(market, store)) return noBet(store, pasted?.venue === "kalshi" && (await kalshiHomeOn(me)) ? pasted.parts : null);
     const out = buildLeg(market, side);
     return out ? Response.json(out) : notFound("Side");
   });

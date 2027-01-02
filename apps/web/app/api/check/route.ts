@@ -10,7 +10,7 @@ import { readJson, TOO_LARGE, tooLarge } from "@/lib/body";
 import { notFound, liveMarketBody, withTier } from "@/lib/data/respond";
 import { MAX_STAKE, MIN_STAKE, validate } from "@/lib/check/compute";
 import { countCheck } from "@/lib/check/limit";
-import { isOpenIn, NOT_OPEN } from "@/lib/check/open";
+import { isOpenIn, noBet } from "@/lib/check/open";
 import { MAX_LINK, linkSide, parseLink, resolveLink } from "@/lib/check/parse-link";
 import { buildCheck } from "@/lib/check/response";
 import { kalshiOwnPrices } from "@/lib/check/kalshi-price";
@@ -54,7 +54,7 @@ export async function POST(req: Request) {
       const hits = ks ? kalshiLinkHits(ks, kalshiParts) : [];
       if (hits.length) return Response.json({ hits });
     }
-    if (!market || !isOpenIn(market, store)) return Response.json({ error: NOT_OPEN, code: "not_found" }, { status: 404 });
+    if (!market || !isOpenIn(market, store)) return noBet(store, kalshiParts && (await kalshiHomeOn(me)) ? kalshiParts : null);
     const side = sentSide ?? (parsedLink ? linkSide(parsedLink, market) : 0);
     if (!market.sides.some((s) => s.side_index === side)) return notFound("Side");
 
