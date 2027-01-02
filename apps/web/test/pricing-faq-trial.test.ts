@@ -9,7 +9,9 @@ const terms = readFileSync("app/terms/page.tsx", "utf8");
 
 describe("pricing FAQ: the trial is once per account", () => {
   it("says who gets the trial and when it stops being free", () => {
-    expect(page).toContain("New to Pro or Premium? Your first 7 days are free, once per account. Cancel before the trial ends and you pay nothing.");
+    expect(page).toContain("New to Pro or Premium? Your first 7 days are free, once per account. You add a card to start, and it is not charged during the trial. Cancel before the trial ends and you pay nothing.");
+    // Jan 2: true only while checkout collects a card for a trial, which is Stripe's default: if that is ever switched off, this sentence goes
+    expect(readFileSync("app/api/stripe/checkout/route.ts", "utf8")).not.toContain("payment_method_collection");
     expect(page).not.toContain("Pro and Premium start with 7 days free.");
     expect(page).not.toContain("Cancel before day 7");
   });
