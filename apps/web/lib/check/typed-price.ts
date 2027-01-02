@@ -16,6 +16,15 @@ export function priceAsked(q: string): PriceAsk | undefined {
   return /[a-z]\S*[a-z]/i.test(rest) ? { price: m[3] ? Number(m[3]) * 1000 : Number(m[1]!.replace(/,/g, "") + (m[2] ?? "")), way, rest } : undefined;
 }
 
+/** The bets whose own price is nearest the one typed, for when none has it: "bitcoin 100k" found nothing in Check a bet with Bitcoin at $57,000 (Jan 2).
+ *  With "above" or "below" a range ("between $50,000 and $52,000") is not what was asked for. Nearest first, then the soonest. */
+export function nearestPrices<T>(rows: readonly T[], { price, way }: PriceAsk, of: (row: T) => { question: string; closes_at: number }): T[] {
+  return rows.flatMap((row) => {
+    const { question, closes_at } = of(row), m = /\$(\d[\d,]*(?:\.\d+)?)(k\b)?/i.exec(question);
+    return !m || (way && /\bbetween\b/i.test(question)) ? [] : [{ row, closes_at, off: Math.abs(Number(m[1]!.replace(/,/g, "")) * (m[2] ? 1000 : 1) - price) }];
+  }).sort((a, b) => a.off - b.off || a.closes_at - b.closes_at).map((x) => x.row);
+}
+
 /** How far this bet's number is from the one asked for. `label`: the bet's Yes. undefined = it has none, or it is over a tenth away. */
 export function priceOff(label: string, { price }: Pick<PriceAsk, "price">): number | undefined {
   const line = PRICE.exec(label), off = line ? Math.abs(Number(line[1]!.replace(/,/g, "")) - price) : Infinity;
