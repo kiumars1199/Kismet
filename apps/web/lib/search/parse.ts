@@ -5,7 +5,7 @@ import { TAXONOMY } from "@/lib/taxonomy";
 import type { MarketType } from "@/lib/types";
 import { plainLines } from "./typed";
 import { BOWL_NAMES } from "./bowls";
-import { SEASON_WINS } from "./spelling";
+import { SEASON_WINS } from "./seasonWins";
 import { COLLEGE_TOO, CONTEXT_ALIASES, TEXT_ALIASES, TOPIC_ALIASES } from "./aliases";
 
 export const SLUG_URL = /polymarket\.com\/(?:[a-z]{2}\/)?(?:event|market)\/([^/?#\s]+)/i;

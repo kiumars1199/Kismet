@@ -1,5 +1,6 @@
 // How people type a name against how Kalshi and Polymarket write it (Dec 26): "jamarr chase" for Ja'Marr Chase, "cj stroud" for C.J. Stroud,
 // "saint louis" for St. Louis, "atletico" for Atlético. Pure and small: both search indexes read it (lib/search/index.ts, lib/data/kalshi-index.ts).
+import { SEASON_WINS } from "./seasonWins";
 import { BOWL_NAMES } from "./bowls";
 
 /** QA-A #47: letters NFKD leaves whole, spelled out, so "Bodø" is "bodo" (not "bod", which prefix-matched "The Body"). */
@@ -72,7 +73,7 @@ const ONE_BOWL = new RegExp(`\\b${BOWL_NAMES}\\b`, "g");
 /** "nfc championship", "afc title game": Kalshi writes "National Football Conference Champion". */
 const CONFERENCE = /\b([an]fc) (?:championships?|title)(?: game)?\b/g;
 /** "chiefs win total", "chiefs season wins", "chiefs over 10.5 wins": the bets on a team's wins in a season, not its next game or that game's total (Dec 27). */
-export const SEASON_WINS = /\bhow many wins(?: (?:will|do|does|for))?\b|\b(?:season )?win totals?\b|\b(?:total|(?:regular )?season) wins\b|\bwins (?:this|in the) season\b/gi, SO_MANY_WINS = /\b((?:over|under|at least|o|u) ?\d{1,3}(?:\.\d)?|\d{1,3}(?:\.\d|\+))\s+wins\b/gi;
+const SO_MANY_WINS = /\b((?:over|under|at least|o|u) ?\d{1,3}(?:\.\d)?|\d{1,3}(?:\.\d|\+))\s+wins\b/gi;
 /** "arsenal to win the premier league", "premier league winner", "who will win the epl": the bet on the league, "English Premier League Winner?". Its games came first (Dec 31). */
 const LEAGUES = "epl|(?:english )?premier league|la liga|bundesliga|serie a|ligue 1|eredivisie|mls";
 const WIN_LEAGUE = new RegExp(`(?:\\b(?:who|will|to|can) (?:will )?)?\\bwin(?:s|ning)? the (?:(${LEAGUES})|league)(?: title)?\\b(?! (?:games?|match|matches)\\b)`, "gi"), LEAGUE_WINNERS = new RegExp(`\\b(${LEAGUES}) winners?\\b`, "gi");

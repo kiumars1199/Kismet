@@ -23,12 +23,12 @@ export const lineTyped = (q: string): boolean => /\b(?:over|under|o\/u)\b/i.test
 
 export interface NearLines { rows: { market: StoreMarket; side: Side }[]; /** there is a line at the number typed: "burrow 2 passing tds" */ exact: boolean; /** the search that finds them, and the reader that keeps only them */ q: string; sideTyped: SideTyped }
 
-/** undefined = no number was typed, nobody was named, or no line is near it. */
-export function nearLines(store: Store, typed: string, tz?: string): NearLines | undefined {
+/** undefined = no number was typed, nobody was named, or no line is near it. `ok`: only these bets count (the parlay builder's can all be bought). */
+export function nearLines(store: Store, typed: string, tz?: string, ok: (m: StoreMarket) => boolean = () => true): NearLines | undefined {
   const read = (s: string) => parse(s, { cities: store.search.cities, tz });
   const spread = spreadAsked(plainLines(typed), read);
-  if (spread) return nearSpreads(store, spread, tz);
-  const league = leagueTotals(store, plainLines(typed), read, tz);
+  if (spread) return nearSpreads(store, spread, tz, ok);
+  const league = leagueTotals(store, plainLines(typed), read, tz, ok);
   if (league) return league;
   const ask = totalAsked(plainLines(typed), read);
   if (!ask || ask.league || (!ask.way && ask.n < 9 && !STAT.test(ask.rest))) return undefined;   // a small number alone is part of a name: "game 7"
@@ -38,7 +38,7 @@ export function nearLines(store: Store, typed: string, tz?: string): NearLines |
   const near = new Map<string, { market: StoreMarket; side: Side; off: number }>();
   for (const { market, side } of apply(store, f, undefined, undefined, { quick: true, sideTyped }).rows) {
     const line = LINE.exec(market.question);
-    if (!line) continue;
+    if (!line || !ok(market)) continue;
     const by = Number(line[2]) - ask.n, off = Math.abs(by), key = `${market.event_id} ${line[1]} ${by < 0}`, now = near.get(key);
     if (off <= Math.max(1, ask.n * FAR) && !(now && now.off <= off)) near.set(key, { market, side: ask.way ? side : market.sides[0]!, off });
   }
@@ -51,7 +51,7 @@ const NUMBER = /(?:^|\s)([ou])?(\d{1,3}(?:\.\d)?)(?=\s|$)/gi, TOTAL_WORD = /\b(?
 /** A game's own total: not one team's, one half's, a player's or its corners. */
 const GAME_LINE = /\bvs\.? .+: O\/U (\d+(?:\.\d+)?)$/;
 /** "nfl over 45.5" (Jan 1: nothing was found, with totals at 44.5 and 46.5 in every game): a league and a number, and nobody named. Each game's nearest totals, close to the number. */
-function leagueTotals(store: Store, typed: string, read: (s: string) => ReturnType<typeof parse>, tz?: string): NearLines | undefined {
+function leagueTotals(store: Store, typed: string, read: (s: string) => ReturnType<typeof parse>, tz: string | undefined, ok: (m: StoreMarket) => boolean): NearLines | undefined {
   const found = [...typed.matchAll(NUMBER)], m = found[0];
   if (!m || found.length > 1) return undefined;
   const q = typed.replace(m[0], " ").replace(TOTAL_WORD, " ").replace(/\s+/g, " ").trim();
@@ -63,7 +63,7 @@ function leagueTotals(store: Store, typed: string, read: (s: string) => ReturnTy
   const near = new Map<string, { market: StoreMarket; side: Side; off: number }>();
   for (const { market } of apply(store, f, undefined, undefined, { quick: true }).rows) {
     const line = GAME_LINE.exec(market.question), side = market.sides.find((s) => s.outcome === (under ? "Under" : "Over"));
-    if (!line || !side) continue;
+    if (!line || !side || !ok(market)) continue;
     const by = Number(line[1]) - n, off = Math.abs(by), key = `${market.event_id} ${by < 0}`, now = near.get(key);
     if (off <= Math.max(1, n * 0.05) && !(now && now.off <= off)) near.set(key, { market, side, off });
   }
@@ -73,13 +73,13 @@ function leagueTotals(store: Store, typed: string, read: (s: string) => ReturnTy
 }
 
 /** "chiefs -12.5" with lines at 10.5 and 13.5 open: the nearest below and above, on the side of the team typed, one game's each. */
-function nearSpreads(store: Store, ask: NonNullable<ReturnType<typeof spreadAsked>>, tz?: string): NearLines | undefined {
+function nearSpreads(store: Store, ask: NonNullable<ReturnType<typeof spreadAsked>>, tz: string | undefined, ok: (m: StoreMarket) => boolean): NearLines | undefined {
   const q = ask.rest.replace(/\s+/g, " ").trim();
   const f = { ...FilterState.parse({ q, tz, view: "markets", group_by_event: false, win_prob_min: 0 }), page_size: MOST };
   const near = new Map<string, { market: StoreMarket; side: Side; off: number }>();
   for (const { market } of apply(store, f, undefined, undefined, { quick: true }).rows) {
     const x = polySpread(market, ask), line = SPREAD.exec(market.question);
-    if (x?.off === undefined || !line) continue;
+    if (x?.off === undefined || !line || !ok(market)) continue;
     const key = `${market.event_id} ${line[1]} ${Number(line[2]) < ask.n}`, now = near.get(key);
     if (!(now && now.off <= x.off)) near.set(key, { market, side: market.sides[x.side]!, off: x.off });
   }
