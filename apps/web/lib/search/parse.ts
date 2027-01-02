@@ -202,7 +202,12 @@ const PHRASES: Record<string, (p: ParsedQuery) => Omit<Chip, "raw">> = {
   ...Object.fromEntries(["50/50", "50-50", "50 50"].map((w) => [w, (p: ParsedQuery) => ((p.chance = [0.4, 0.55]), { kind: "chance" as const, label: "Coin flip (40–55%)" })])),
   ...Object.fromEntries(["triple up", "triple my money", "triple your money"].map((w) => [w, (p: ParsedQuery) => pays(p, around(3), "Pays ~3x")])),
   ...Object.fromEntries(["popular", "most popular", "trending", "most traded"].map((w) => [w, (p: ParsedQuery) => ((p.sort = { key: "volume", dir: "desc" }), { kind: "sort" as const, label: "Most traded first" })])),
-  ...Object.fromEntries(["high chance", "highest chance", "high win rate", "high probability", "sure bet", "sure bets", "low risk", "lower risk", "lowest risk", "less risky", "least risky", "heavy favorite", "heavy favorites", "heavy favourites", "big favorite", "big favorites", "big favourites"].map((w) => [w, (p: ParsedQuery) => ((p.chance = [0.8, 1]), { kind: "chance" as const, label: "Likely (80%+)" })])),
+  ...Object.fromEntries(["high chance", "highest chance", "high win rate", "high probability", "sure bet", "sure bets", "low risk", "lower risk", "lowest risk", "less risky", "least risky"].map((w) => [w, (p: ParsedQuery) => ((p.chance = [0.8, 1]), { kind: "chance" as const, label: "Likely (80%+)" })])),
+  // Jan 2: "big favorites" began with Sao Paulo's weather at 99%: a favorite is a team, as "favorites" alone reads it. "huge underdogs" found nothing
+  ...Object.fromEntries(["big", "bigger", "biggest", "heavy", "heaviest", "huge"].flatMap((size) => [
+    ...["favorite", "favorites", "favourite", "favourites"].map((w) => [`${size} ${w}`, (p: ParsedQuery) => ((p.side = "favorite"), (p.chance = [0.8, 1]), { kind: "chance" as const, label: "Likely (80%+)" })]),
+    ...["underdog", "underdogs", "dog", "dogs"].map((w) => [`${size} ${w}`, (p: ParsedQuery) => ((p.side = "underdog"), (p.chance = [0, 0.25]), { kind: "chance" as const, label: "Big underdogs (under 25%)" })]),
+  ])),
   "coin flip": (p) => ((p.chance = [0.4, 0.55]), { kind: "chance", label: "Coin flip (40–55%)" }),
   "coin flips": (p) => ((p.chance = [0.4, 0.55]), { kind: "chance", label: "Coin flip (40–55%)" }),
   "toss up": (p) => ((p.chance = [0.4, 0.55]), { kind: "chance", label: "Coin flip (40–55%)" }),

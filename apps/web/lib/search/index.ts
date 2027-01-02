@@ -65,6 +65,8 @@ export interface SearchIndex {
   cities: string[];
 }
 
+/** Polymarket's tag for a cup is its letters. */
+const CUPS: Record<string, string> = { uel: "uefa europa league", uecl: "uefa conference league", ucl: "uefa champions league" };
 const GENERIC = new Set(["yes", "no", "over", "under", "up", "down", "draw", "tie", "other"]);
 
 /** Teams from "A vs. B" event titles and outcomes, players from props ("Name: …"), cities from weather questions. */
@@ -113,7 +115,7 @@ export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string,
       // "Points O/U 24.5" with a Yes and a No has neither word, so "shai over 24.5" found nothing (Jan 1)
       m.sides.map((s) => s.outcome).join(" ") + (/\bO\/U \d/.test(m.question) && /^yes$/i.test(m.sides[0]!.outcome) ? " Over Under" : ""),
       [...names, ...kalshiNicknames(m.kalshi_ticker), ...leagueWords(m.kalshi_ticker), ...(m.kalshi_ticker ? collegeWords(m.kalshi_ticker, m.question, m.sides[0]?.outcome) : []), ...shortNames(`${m.question} ${m.event}`)].join(" "),
-      [...m.tags, m.niche, ...(m.kalshi_ticker ? [] : teamCities(m.niche, `${m.question} ${m.event}`)), ...[...topicsOf(m)].map((id) => (id === "weather.precipitation" ? "Precipitation" : TAXONOMY[id]?.label ?? ""))].join(" "),
+      [...m.tags, ...m.tags.flatMap((t) => CUPS[t] ?? []), m.niche, ...(m.kalshi_ticker ? [] : teamCities(m.niche, `${m.question} ${m.event}`)), ...[...topicsOf(m)].map((id) => (id === "weather.precipitation" ? "Precipitation" : TAXONOMY[id]?.label ?? ""))].join(" "),
     ]);
   }
   bets.done();
