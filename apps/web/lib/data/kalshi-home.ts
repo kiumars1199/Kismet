@@ -322,7 +322,7 @@ export async function kalshiHomeOn(me: Parameters<typeof canBeta>[0]): Promise<b
   // Marc, Dec 11 (a page load spent 2.5 s here): loading the whole Kalshi index on a fresh server only to answer "is there one".
   // Every server shares the answer (lib/data/shared-page.ts); the server that works it out loads the index, as before.
   return sharedFlag("kalshi-on", async () => {
-    const ix = await getKalshiIndex();
-    return !!ix && ix.rows.length > 0;
-  });
+    if (!(await getKalshiIndex())?.rows.length) throw new Error("no Kalshi data");   // never kept: it is this server that couldn't read it (Jan 2)
+    return true;
+  }).catch(() => false);
 }
