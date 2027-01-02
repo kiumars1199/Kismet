@@ -401,7 +401,7 @@ function totalHits(ix: KalshiIndex, query: KalshiQuery, q: string, hits: readonl
   }
   const ask = totalAsked(plain, read);
   if (!ask || (!ask.way && hits.length) || read(plain).closes) return [];   // a number alone may be anything ("jan 9"): only when the words found nothing
-  const near = pick((i) => { const off = totalOff(bet(i), ix.rows[i]![2], ask); return off === undefined ? undefined : { i, off, total: isGameTotal(bet(i)) }; }, ask.rest.replace(/\b(?:over|under)\b/gi, " ").trim());
+  const near = pick((i) => { if (ask.league && !isGameTotal(bet(i))) return undefined; const off = totalOff(bet(i), ix.rows[i]![2], ask); return off === undefined ? undefined : { i, off, total: isGameTotal(bet(i)) }; }, ask.rest.replace(/\b(?:over|under)\b/gi, " ").trim());
   const held = new Set(hits);
   return near.some((x) => !x.off && held.has(x.i)) ? [] : near.sort(byTotal).map((x) => x.i);   // Kalshi has that very line, and the words found it
 }

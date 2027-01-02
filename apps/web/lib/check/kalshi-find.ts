@@ -104,6 +104,7 @@ export function nearSides(ks: Store, q: string, tz?: string): { market: StoreMar
   const f = FilterState.parse({ q: fitted(ask.rest), tz, view: "markets", ...ANY_CHANCE, group_by_event: false, page_size: 200 });
   const near: { market: StoreMarket; side: Side; off: number; total: boolean }[] = [];
   for (const { market, side } of apply(ks, f, undefined, undefined, { quick: true }).rows) {
+    if (ask.league && !isGameTotal(market)) continue;   // not "Taylor: 45+" yards
     const off = market.starts_at || seasonBet(market) ? totalOff(market, market.sides[0]!.outcome, ask) : undefined;
     if (off !== undefined) near.push({ market, side: sideAsked(market, side, `${ask.rest} ${ask.way === "u" ? "under" : ""}`, ask.read), off, total: isGameTotal(market) });
   }

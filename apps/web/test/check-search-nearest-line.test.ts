@@ -2,7 +2,7 @@
 // found nothing in Check a bet or the parlay builder.
 import { expect, it, vi } from "vitest";
 import { buildKalshiHomeStore } from "@/lib/data/kalshi-home";
-import { indexFromFile } from "@/lib/data/kalshi-index";
+import { indexFromFile, searchKalshi } from "@/lib/data/kalshi-index";
 import { searchParlayBets } from "@/lib/data/parlaySearch";
 import { buildStore } from "@/lib/data/store";
 import { kalshiWordHits } from "@/lib/check/kalshi-find";
@@ -41,4 +41,16 @@ it("a number far from any bet, or a name nothing has, still finds nothing", () =
 });
 it("the parlay builder too", () => {
   expect(searchParlayBets(store, "blazers wizards over 224.5", ks).map((b) => b.title)[0]).toBe(`${G}: 224 or more points`);
+});
+
+it("a league and a number: its games' nearest totals, in Check a bet, the parlay builder and All bets, never a player's yards", () => {   // Jan 2: "nfl over 45.5" found nothing
+  const base = buildStore({ markets: { meta: { scanned_at: NOW, rule: {} }, markets: [] }, flags: { meta: {}, flags: [] }, model: {}, backtest: {}, ledgerSince: null } as never);
+  const legs = (q: string) => searchParlayBets(base, q, ks).map((b) => b.title.replace(/^[^:]*: /, ""));
+  const all = (q: string) => { const ix = indexFromFile({ meta: { fetched_at: NOW }, rows } as never); return searchKalshi(ix, { q, page: 1, page_size: 20 }, NOW).rows.map((r) => r.ticker); };
+  expect(find("nfl over 46")).toEqual(["48 or more points"]);
+  expect(find("nfl under 46")).toEqual(["47 or fewer points"]);
+  expect(legs("nfl over 46")).toEqual(["48 or more points"]);
+  expect(find("nba over 222")[0]).toBe("224 or more points");
+  expect(all("nfl over 46")[0]).toBe("KXNFLTOTAL-26DEC26CININD-47");
+  expect(find("nfl over 90")).toEqual([]);
 });
