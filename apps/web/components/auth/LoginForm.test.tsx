@@ -37,6 +37,25 @@ it("a dropped request on /login still says it couldn't sign you in", async () =>
   await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Couldn't sign you in. Check your connection and try again."));
 });
 
+it("a fault on our server is not blamed on the person's connection (Jan 2)", async () => {
+  for (const [mode, button, said] of [["signup", "Create account", "Couldn't create your account. Something went wrong on our side. Try again in a moment."], ["login", "Log in", "Couldn't sign you in. Something went wrong on our side. Try again in a moment."]] as const) {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response("<html>Bad gateway</html>", { status: 502 }))));
+    const { unmount } = render(<LoginForm mode={mode} next="/" />);
+    fill();
+    fireEvent.click(screen.getByRole("button", { name: button }));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toBe(said));
+    unmount();
+  }
+});
+
+it("an answer that is not a server fault (a 403 page in the way) keeps the words it had", async () => {
+  vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response("<html>Forbidden</html>", { status: 403 }))));
+  render(<LoginForm mode="signup" next="/" />);
+  fill();
+  fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+  await waitFor(() => expect(screen.getByRole("alert").textContent).toBe(SIGNUP_FAILED));
+});
+
 // "Check your email" (Dec 24): one button to the inbox when the address says where it is.
 const signUpAs = async (email: string) => {
   vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response("{}", { status: 200 }))));
