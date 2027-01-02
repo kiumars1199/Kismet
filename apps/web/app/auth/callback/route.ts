@@ -81,7 +81,11 @@ async function land(url: URL, params: URLSearchParams) {
   let down = false;
   // By name: the client gives some of its own refusals status 500 too (a code opened in a browser that never asked for it), and those
   // are the link's fault. "Retryable" is no answer, or a 502/503/504; an API answer of 5xx is the service's own failure.
+  // Held back, not refused (Jan 2): the account service answers 429 when too many links are tried at once. The link is not used up by
+  // that, yet the page said it "may have expired or been used already" and sent them for a new one, which is one more try.
+  let held = false;
   const failed = (error: { name?: string; status?: number; message: string }) => {
+    if (error.status === 429) { held = true; return; }
     if (!(error.name === "AuthRetryableFetchError" || (error.name === "AuthApiError" && (error.status ?? 0) >= 500))) return;
     down = true;
     console.error("[auth/callback] account service failed", error.status, error.message);
@@ -96,6 +100,7 @@ async function land(url: URL, params: URLSearchParams) {
     const { data, error } = await supabase.auth.verifyOtp({ token_hash: tokenHash!, type: otpType });
     if (!error) { user = data.user; recovery = otpType === "recovery"; } else failed(error);
   }
+  if (!user && held) return go(next === RESET_PATH ? "/login?error=held" : fromSignup(`/login?error=held&next=${encodeURIComponent(next)}`, params));
   if (!user && down) return go(fromSignup(`/login?error=unavailable&next=${encodeURIComponent(next)}`, params));
   // A sign-up confirmation opened in another browser still confirms the address (Supabase does that before it
   // redirects here); only this browser's session is missing. The "link" message says to log in with the password.
