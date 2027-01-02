@@ -142,6 +142,10 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
       const kind = mark === EARLY_MARK ? (box(ids.email)?.value ? "send" : null) : mark === EARLY_FORGOT ? (mode === "login" ? "forgot" : null)   /* Sign up has no such button, and nowhere to answer */
         : mark === EARLY_LINK_SEND && box(ids.email)?.value ? "link-send" : "link";   // no email typed: the tab opens, and nothing is sent
       if (kind) setEarly((was) => ({ kind, n: (was?.n ?? 0) + 1 }));
+      // The button tapped early with no email typed (Jan 2): "One moment…" showed for three seconds and then nothing did, with no word on
+      // what was missing. Nothing is sent and no error is raised (this can also be a page opened with the mark): the cursor goes to the
+      // email box, which is what is wanted next either way.
+      else if (mark === EARLY_MARK) box(ids.email)?.focus();
     };
     take();
     setReady(true);
