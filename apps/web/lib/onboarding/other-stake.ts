@@ -8,6 +8,10 @@
 export function otherStakeText(typed: string): string {
   const text = typed.replace(/[^\d.,]/g, "");
   const comma = text.lastIndexOf(",");
+  // Points before that comma are thousands points ("1.000,50", pasted the European way): it was read as $1.00 (Jan 2).
+  // Only a whole pasted amount has that shape; typed a key at a time the box has already stopped at "1.00", and nothing changes there.
+  const pasted = /^(\d{1,3}(?:\.\d{3})+),(\d{0,2})$/.exec(text);
+  if (pasted) return `${pasted[1].replace(/\./g, "").slice(0, 6)},${pasted[2]}`;
   if (comma >= 0 && !text.includes(".") && text.length - comma <= 3)
     return `${text.slice(0, comma).replace(/,/g, "").slice(0, 6)},${text.slice(comma + 1)}`;
   const clean = text.replace(/,/g, "");

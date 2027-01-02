@@ -31,3 +31,16 @@ describe("the Other $ box", () => {
     expect(otherStakeText(" 20 ")).toBe("20");
   });
 });
+
+// Jan 2: "1.000,50" (a thousands point and a decimal comma) was saved as a $1.00 usual bet.
+it.each([["1.000,50", "1000,50", 1000.5], ["2.500,5", "2500,5", 2500.5], ["12.345,", "12345,", 12345], ["1,000.50", "1000.50", 1000.5], ["7,50", "7,50", 7.5], ["1,000", "1000", 1000], ["7.50", "7.50", 7.5]])(
+  "%s shows as %s and is $%s", (typed, shown, usd) => {
+    expect(otherStakeText(typed)).toBe(shown);
+    expect(otherStakeUsd(otherStakeText(typed))).toBe(usd);
+  });
+
+it("typed a key at a time, the box already stopped at 1.00 and the comma changes nothing (no silent $100.50)", () => {
+  let box = "";
+  for (const key of "1.000,50") box = otherStakeText(box + key);
+  expect(box).toBe("1.00");
+});
