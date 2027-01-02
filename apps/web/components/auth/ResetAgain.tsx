@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { btnPrimary } from "@/components/kit";
 import { fetchEnds } from "@/lib/fetchEnds";
+import { failureWords } from "@/lib/auth/our-side";
 
 export const RESET_AGAIN_SENT = "We sent a reset link to";
 export const RESET_AGAIN_FAILED = "Couldn't send the reset link. Check your connection and try again.";
@@ -19,7 +20,7 @@ export function ResetAgain({ email, quiet = false }: { email: string;
     const res = await fetchEnds("/api/auth/reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) }).catch(() => null);
     if (res?.ok) return setState("sent");
     setState("idle");
-    setError(((await res?.json().catch(() => null)) as { error?: string } | null)?.error ?? RESET_AGAIN_FAILED);
+    setError(await failureWords(res, RESET_AGAIN_FAILED));   // a fault on our server is not blamed on their connection
   }
   if (state === "sent") {
     return <p role="status" data-testid="reset-again-sent" className="text-soft">{RESET_AGAIN_SENT} <span className="break-all font-semibold text-text">{email}</span>. Open it within 15 minutes.</p>;
