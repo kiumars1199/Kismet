@@ -339,6 +339,10 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, left = f
     return () => window.removeEventListener("pageshow", back);
   }, []);
   const [error, setError] = useState("");
+  // The line belongs to the period it was tried on (Jan 2): "Couldn't start checkout. Try again." stayed under the button after the
+  // switch to Yearly, next to a price that had never been tried. Switching the period takes it away, with its links.
+  const [triedOn, setTriedOn] = useState(annual);
+  if (triedOn !== annual) { setTriedOn(annual); setError(""); setAccountHref(null); setLoginHref(null); }
   const anyOpening = useSyncExternalStore(subOpening, () => opening, () => false);
   // The lock is not let go when this button leaves the page (Dec 28, code review): the sticky bar's button goes away as the page is
   // scrolled, and that freed every other button while its checkout was still opening. It ends with the request failing, with coming
