@@ -12,11 +12,16 @@ export type ParsedLink = { venue: "polymarket" | "polymarket-us" | "kalshi"; par
 const ADDRESS = /^[<(\["'“‘]*(?:https?:\/\/|www\.|[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|us|net|org|co|app|io)\/)/i;
 const AROUND = { before: /^[<(\["'“‘]+/, after: /[.,;:!?)\]>"'”’]+$/ };
 const VENUE_LINK = /(?:https?:\/\/)?(?:(?:www|app|trade)\.)?(?:polymarket\.(?:com|us)|kalshi\.com|kismetodds\.com)\/\S+/gi;
+/** A link pasted twice with nothing between ("https://kalshi.com/…-houhttps://kalshi.com/…-hou": a second tap on Paste) reads as one
+ *  long address that goes nowhere: "We couldn't find an open bet at that link" (Jan 2). A new "http(s)://" in the middle starts a new one. */
+const unglue = (s: string) => s.replace(/(?<=[^\s<(\["'“‘])(?=https?:\/\/)/gi, " ");   // not after an opening "<", "(" or quote: that is one link with something around it
 export function linkIn(input: string): string {
   const raw = input.trim();
-  if (!/\s/.test(raw)) return ADDRESS.test(raw) ? raw.replace(AROUND.before, "").replace(AROUND.after, "") : raw;
-  const found = venueLinks(raw);
-  return found.length === 1 ? found[0]! : raw;
+  const apart = unglue(raw);
+  if (!/\s/.test(apart)) return ADDRESS.test(raw) ? raw.replace(AROUND.before, "").replace(AROUND.after, "") : raw;
+  const found = venueLinks(apart);
+  // two different bets glued together: kept apart, so they are never read as one address (and the first one's bet opened)
+  return found.length === 1 ? found[0]! : found.length > 1 ? apart : raw;
 }
 /** The different Kalshi, Polymarket and Kismet links in a paste. A share text that repeats its own link holds one (Jan 1). */
 export function venueLinks(input: string): string[] {
@@ -25,7 +30,7 @@ export function venueLinks(input: string): string[] {
   const ours = (l: string) => (/^(?:https?:\/\/)?(?:www\.)?kismetodds\.com\//i.test(l) ? (l.replace(/#.*$/, "").split("?")[1] ?? "").split("&").filter((x) => /^(?:m|legs)=|^side=1$/.test(x)).sort().join("&") : "");
   const same = (l: string) => l.replace(/[?#].*$/, "").replace(/^https?:\/\//i, "").replace(/^(www|app|trade)\./i, "").replace(/\/+$/, "").toLowerCase() + ours(l).toLowerCase();
   const seen = new Map<string, string>();
-  for (const l of input.match(VENUE_LINK) ?? []) { const clean = l.replace(AROUND.after, ""); if (!seen.has(same(clean))) seen.set(same(clean), clean); }
+  for (const l of unglue(input).match(VENUE_LINK) ?? []) { const clean = l.replace(AROUND.after, ""); if (!seen.has(same(clean))) seen.set(same(clean), clean); }
   return [...seen.values()];
 }
 /** Said for a paste of two or more different bets' links: it was searched as words, and answered "That's too long to search. Type a
