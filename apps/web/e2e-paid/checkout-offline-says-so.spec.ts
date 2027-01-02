@@ -1,10 +1,10 @@
-// Jan 2: "Start trial" with no connection answered "Couldn't start checkout. Try again." It now says the phone is offline, and the line
-// goes when the connection is back.
+// Jan 2: "Start trial" with no connection answered "Couldn't start checkout. Try again." It now says the phone is offline, and when the
+// connection is back, that it is and what to do.
 import { expect, test } from "./fixtures";
 
 test.use({ viewport: { width: 440, height: 956 } });
 
-test("offline: the plan button says so; back online the line goes and the next tap opens checkout", async ({ page, context }) => {
+test("offline: the plan button says so; back online it says that too, and the next tap opens checkout", async ({ page, context }) => {
   test.setTimeout(120_000);
   const email = `offline-checkout-${Date.now()}@example.com`;
   await page.goto("/signup");
@@ -30,6 +30,7 @@ test("offline: the plan button says so; back online the line goes and the next t
   await expect(pro).toBeEnabled();
   await context.setOffline(false);
   await expect(line).toHaveCount(0);
+  await expect(page.getByText("You're back online. Tap again.")).toBeVisible();
   await pro.click();
   await page.waitForURL(/\/account/, { timeout: 45_000 });   // the test build's checkout goes straight through
 });

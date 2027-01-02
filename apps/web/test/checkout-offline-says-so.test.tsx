@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/pricing", useRouter: () => ({ push() {}, refresh() {} }), useSearchParams: () => new URLSearchParams() }));
 
-import { CHECKOUT_OFFLINE, PlanButton, forgetOpening, type PlanCtx } from "@/components/pricing/Plans";
+import { BACK_ONLINE, BILLING_OFFLINE, CHECKOUT_OFFLINE, PlanButton, forgetOpening, type PlanCtx } from "@/components/pricing/Plans";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); forgetOpening(); });
 
@@ -14,7 +14,7 @@ const noAnswer = () => vi.stubGlobal("fetch", vi.fn((url: string) => String(url)
 const tap = async () => { await act(async () => { fireEvent.click(screen.getByRole("button")); }); };
 
 describe("Start trial with no connection", () => {
-  it("says the phone is offline, and the line goes when the connection is back", async () => {
+  it("says the phone is offline, and says so again when the connection is back", async () => {
     noAnswer();
     vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
     render(<PlanButton id="pro" annual ctx={free} featured />);
@@ -22,7 +22,14 @@ describe("Start trial with no connection", () => {
     expect(screen.getByRole("alert").textContent).toBe(CHECKOUT_OFFLINE);
     expect((screen.getByRole("button") as HTMLButtonElement).disabled).toBe(false);
     await act(async () => { window.dispatchEvent(new Event("online")); });
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("alert").textContent).toBe(BACK_ONLINE);   // not gone: the try failed, and now it can be made again
+  });
+  it("a member changing plan is not told about a checkout: that button opens the billing page", async () => {
+    vi.stubGlobal("fetch", vi.fn((url: string) => String(url).includes("/api/stripe/") ? Promise.reject(new TypeError("Failed to fetch")) : Promise.resolve({ ok: true, status: 200, json: async () => ({}) })));
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    render(<PlanButton id="premium" annual ctx={{ ...free, tier: "pro" } as PlanCtx} featured={false} />);
+    await tap();
+    expect(screen.getByRole("alert").textContent).toBe(BILLING_OFFLINE);
   });
   it("no answer while online keeps the plain words, and those stay when 'online' fires", async () => {
     noAnswer();
