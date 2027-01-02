@@ -49,6 +49,8 @@ const WALL: [RegExp, string][] = [
   [/^\/combos(?:[/?#]|$)/, "Sign up free to build a parlay."],
   [/^\/(?:watchlist|bets)(?:[/?#]|$)/, "Sign up free to keep My list on every device."],
   [/^\/m\//, "Sign up free to see this bet: its chance, its price and what it pays."],
+  // Jan 2: a link to a group of bets (one game's, one question's) opened the plain pitch, as if the visitor had tapped nothing
+  [/^\/event\//, "Sign up free to see these bets: each one's chance, its price and what it pays."],
   [/^\/alerts(?:[/?#]|$)/, "Sign up free to set alerts."],
   [/^\/(?:dashboards|settings|account)(?:[/?#]|$)/, "Sign up free to save your settings."],
 ];

@@ -8,6 +8,8 @@ describe("sign-up wall line follows ?next= (audit, Dec 12)", () => {
     expect(wallLine("/combos")).toBe("Sign up free to build a parlay.");
     expect(wallLine("/m/kalshi%3AKXNFLGAME-26DEC00-X?side=0")).toMatch(/^Sign up free to see this bet/);   // Dec 23: a pasted Kalshi link opened a bare "Log in"
     expect(wallLine("/watchlist")).toMatch(/My list/);
+    expect(wallLine("/event/101234")).toBe("Sign up free to see these bets: each one's chance, its price and what it pays.");   // Jan 2
+    expect(wallLine("/events")).toBeNull();
     expect(wallLine("/marketsx")).toBeNull();
     expect(wallLine("/")).toBeNull();
   });
