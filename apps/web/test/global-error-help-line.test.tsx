@@ -25,3 +25,8 @@ it("still imports nothing from the app", () => {
   const src = readFileSync(join(process.cwd(), "app/global-error.tsx"), "utf8");
   expect(src.match(/^import .*$/gm)).toEqual(['import { useEffect, useState } from "react";']);
 });
+
+it("has a title of its own (it replaces the layout, and the tab showed the bare address)", () => {
+  const src = readFileSync(join(process.cwd(), "app/global-error.tsx"), "utf8");
+  expect(src).toContain("<head><title>Something went wrong · Kismet</title></head>");
+});
