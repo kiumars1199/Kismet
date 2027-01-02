@@ -68,6 +68,8 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
   const quiet = stale && phase === "checking", reloading = stale && phase === "reloading";
   return (
     <html lang="en">
+      {/* This screen replaces the layout, so it has no title of its own: the tab and the Back list showed the bare address (Jan 2). */}
+      <head><title>Something went wrong · Kismet</title></head>
       <body style={{ margin: 0, minHeight: "100vh", background: "#0B0D10", color: "#F2F4F7", fontFamily: "system-ui, -apple-system, sans-serif", display: "flex", flexDirection: "column" }}>
         <main style={{ flex: 1, maxWidth: 560, margin: "0 auto", padding: "64px 16px", display: "flex", flexDirection: "column", gap: 16 }}>
           {quiet ? null : reloading ? <p role="status" style={{ color: "#9AA4B2", margin: 0 }}>Getting the latest version…</p> : <>
