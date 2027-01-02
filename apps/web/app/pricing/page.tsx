@@ -78,6 +78,11 @@ function PeriodPrice({ yearly, monthly }: { yearly: number; monthly: number }) {
   );
 }
 
+/** In the Compare plans table on the narrowest phones a column is narrower than "Polymarket" (Jan 2, 320 px): it was cut wherever it ran
+ *  out of room, "Polymark" / "et", with no hyphen. Browsers do not hyphenate a name by themselves, so the one good place to break it is
+ *  marked (a soft hyphen: invisible unless the word is broken there). */
+const breakable = (text: string) => text.replaceAll("Polymarket", "Poly\u00ADmarket");
+
 export default async function Page() {
   const [{ free_delay_min: delay, free_rows: freeRows }, ctx] = await Promise.all([getSettings(), planCtx()]);   // Free delay from site settings, the one place it is set
   const member = !ctx.demo && ctx.signedIn && ctx.tier !== "free";   // the same rule as hasPaidPlan in Plans.tsx (a client file: not callable here)
@@ -146,10 +151,10 @@ export default async function Page() {
             <tbody>
               {rows(delay, freeRows).map(([f, ...v]) => (
                 <tr key={f} className="border-t border-border">
-                  <th scope="row" className="sticky left-0 bg-surface px-4 py-2.5 text-left font-normal text-soft">{f}</th>
+                  <th scope="row" className="sticky left-0 bg-surface px-4 py-2.5 text-left font-normal text-soft">{breakable(f)}</th>
                   {v.map((x, i) => <td key={i} className={`px-4 py-2.5 ${x === "—" ? "text-muted" : ""}`} title={x === "—" ? "not included" : undefined}>
                     {/* read aloud, a bare dash was "dash" or nothing, and the hover title is not reliably spoken (Dec 28, accessibility review) */}
-                    {x === "—" ? <><span aria-hidden="true">—</span><span className="sr-only">Not included</span></> : x}
+                    {x === "—" ? <><span aria-hidden="true">—</span><span className="sr-only">Not included</span></> : breakable(x)}
                   </td>)}
                 </tr>
               ))}
