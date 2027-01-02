@@ -93,12 +93,13 @@ export async function GET(req: Request): Promise<Response> {
     }
     // "shai over 30": his nearest lines, on that side (Jan 1)
     if (!markets.length) markets = near();
-    // "bitcoin 100k" with no bet at that price: the nearest ones
+    // "bitcoin 100k" with no bet at that price: the nearest ones. Every bet, both sides: of the first 200 rows, each bet on its likelier side, "bitcoin
+    // above 100k" offered $54,000 with $75,000 open (Jan 2)
     const at = markets.length ? undefined : priceAsked(parsed.data.q);
     if (at && !asksNothing(at.rest, store.search.cities)) {
-      const { rows } = apply(store, { ...FilterState.parse({ q: at.rest, tz }), page_size: 200 }, undefined, undefined, { quick: true });
+      const { rows } = apply(store, { ...FilterState.parse({ q: at.rest, tz, view: "markets", group_by_event: false, win_prob_min: 0 }), page_size: 1_000 }, undefined, undefined, { quick: true });
       const below = /\b(?:under|below)\b/i.test(parsed.data.q), once = [...new Map(rows.map((r) => [r.market.id, r])).values()];
-      markets = nearestPrices(once, at, (r) => r.market).slice(0, 4).map((r) => hit({ ...r, side: r.market.sides.find((s) => s.side_index === (below && /\b(?:above|reach|hit)\b/i.test(r.market.question) && !/\(LOW\)/.test(r.market.question) ? 1 : 0)) ?? r.side }));
+      markets = nearestPrices(once, at, (r) => r.market, /\b(?:over|above|reach(?:es)?|hits?)\b/i.test(parsed.data.q)).slice(0, 4).map((r) => hit({ ...r, side: r.market.sides.find((s) => s.side_index === (below && /\b(?:above|reach|hit)\b/i.test(r.market.question) && !/\(LOW\)/.test(r.market.question) ? 1 : 0)) ?? r.side }));
     }
     const team = markets.length ? undefined : withoutPlayoffs(parsed.data.q);   // "bills playoffs": their games
     if (team && !asksNothing(team, store.search.cities)) markets = find(team);
