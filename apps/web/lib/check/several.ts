@@ -7,11 +7,15 @@ const BETWEEN = /\s*,\s*|\s+(?:and|plus|with|w\/|or|vs?\.?|&|\+|\/)\s+|(?<=[a-z]
 /** Kinds of bet, not a bet by themselves: "chiefs, over" is not two searches, and a list of every "points" bet is slow to make. */
 const KIND = /^(?:over|under|totals?|points?|pts|rebounds?|assists?|yards|yds|goals?|runs?|spreads?|ml|win(?:s|ner)?|yes|no|to|the|vs?|game|games|today|tonight|tomorrow)$/i;
 
+/** A day is when, not a second team: "nba wednesday" with no NBA game that day listed the next NBA games in turn with Wednesday's college games (Jan 2).
+ *  Only with nothing typed between: "wednesday and stranger things" are two shows. */
+const DAY = /^(?:(?:mon|tues|wednes|thurs|fri|satur|sun)days?|mon|tues?|wed|thur?s?|fri|sat|sun|on|this|next|week|weekend|morning|afternoon|evening|night|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)$/i;
+
 /** Between two searches that are both asked for: "chiefs and lakers". An "or", a comma or a slash leaves each one on its own. */
 const BOTH = /\s(?:and|plus|with|w\/|vs?\.?|&|\+)\s/i;
 
 /** Two-word names typed with nothing between the teams: "ohio state georgia" was read as Ohio, State and Georgia, so it listed Ohio's and Sacramento State's games (Jan 2). */
-const LAST = "state|st|tech|city|united", FIRST = "north|south|east|west|central|new|san|los|las|golden|green|notre|tampa|oklahoma city|kansas city|salt lake", CLUBS = ["lamar jackson" /* one player, not Lamar's game and Jackson State's (Jan 2) */, "real madrid", "atletico madrid", "paris saint germain", "inter milan", "ac milan", "aston villa", "crystal palace", "west ham", "nottingham forest", "bayern munich", "borussia dortmund",
+const LAST = "state|st|tech|city|united", FIRST = "north|south|east|west|central|new|san|los|las|golden|green|notre|tampa|oklahoma city|kansas city|salt lake", CLUBS = ["sheffield wednesday", "lamar jackson" /* one player, not Lamar's game and Jackson State's (Jan 2) */, "real madrid", "atletico madrid", "paris saint germain", "inter milan", "ac milan", "aston villa", "crystal palace", "west ham", "nottingham forest", "bayern munich", "borussia dortmund",
     "red raiders", "red wolves", "red storm", "blue devils", "blue demons", "crimson tide", "tar heels", "fighting irish", "fighting illini", "horned frogs", "sun devils", "yellow jackets", "demon deacons", "scarlet knights", "nittany lions", "green wave", "mean green"],
   // hockey, whose titles write the city too: it stays, and counts as one team
   HOCKEY = ["anaheim ducks", "boston bruins", "buffalo sabres", "calgary flames", "carolina hurricanes", "chicago blackhawks", "colorado avalanche", "(?:columbus )?blue jackets", "dallas stars", "(?:detroit )?red wings",
@@ -24,7 +28,7 @@ const LAST = "state|st|tech|city|united", FIRST = "north|south|east|west|central
 export function severalAsked(q: string): { parts: string[]; teams: boolean; any: boolean } | undefined {
   const clean = q.replace(PARLAY, " ").replace(/[?!.]+$/, "").replace(/\s+/g, " ").trim(), said = clean.split(BETWEEN).filter(Boolean), teams = said.length < 2;
   const parts = [...new Set(teams ? withoutCities(clean).match(NAMES) ?? [] : said)];
-  return parts.length > 1 && parts.length <= MOST && !parts.some((p) => KIND.test(p)) && parts.every((p) => (teams ? /^\d*[a-z]{2,}(?: [a-z]{2,}){0,2}$/i.test(p) : p.length > 1)) ? { parts, teams, any: !teams && !BOTH.test(clean) } : undefined;
+  return parts.length > 1 && parts.length <= MOST && !parts.some((p) => KIND.test(p) || (teams && DAY.test(p))) && parts.every((p) => (teams ? /^\d*[a-z]{2,}(?: [a-z]{2,}){0,2}$/i.test(p) : p.length > 1)) ? { parts, teams, any: !teams && !BOTH.test(clean) } : undefined;
 }
 
 /** Each search's results, in the order typed. undefined when one finds nothing (with `any`: when all do); the longest is tried first, as the likeliest to be unknown, so that ends soon. */
