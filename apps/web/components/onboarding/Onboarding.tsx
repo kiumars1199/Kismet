@@ -81,6 +81,9 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
   // Skip is disabled until hydrated (a click on the server HTML did nothing) and while finishing (one save, one navigation).
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
+  const wasDone = useRef(false);
+  if (!busy) wasDone.current = !!profile.onboarded_at;
+  const again = wasDone.current;
   const started = useRef(false);
   const leaving = useRef(false);
   // The step the page was opened (or reloaded) on. Showing it is not a step change: a reload on step 2 or 3 jumped to the top and
@@ -295,7 +298,9 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
         {step === 0 && !DEMO_MODE && (
           <form method="post" action="/api/auth/signout" data-testid="onboarding-account" className="mt-2 flex min-h-10 flex-col text-[13px] leading-5 text-faint">
             {account && <>
-              <span>New account for <span className="break-all font-medium text-soft">{account}</span>.</span>
+              {/* Jan 2: someone set up before (they opened "Choose your topics" later, or came back by a link) is not a new account:
+                  the line told a member of months that their account was new. !busy: finishing sets the date, and the words stay put. */}
+              <span data-testid="onboarding-whose">{again ? "Signed in as" : "New account for"} <span className="break-all font-medium text-soft">{account}</span>.</span>
               <span>Not your address? <button type="submit" className="-my-3.5 py-3.5 font-medium text-soft underline underline-offset-2 hover:text-text">Sign out</button></span>
             </>}
           </form>
