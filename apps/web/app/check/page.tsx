@@ -54,7 +54,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
         <CheckSwitch on="bet" />
       </div>
       {/* no <Suspense>: everything is loaded already, and React would send its placeholder first and this in a late <template>: the page jumped (Dec 24) */}
-      <CheckClient limitedNow={!!limited} limitedOut={limited === "out"} noSession={noSession} />
+      <CheckClient limitedNow={!!limited} limitedOut={limited === "out"} noSession={noSession} openedFind={!m && typeof sp.find === "string" ? sp.find : ""} />
     </div>
   );
 }
