@@ -2,6 +2,7 @@
 // (Premium, lib/beta.ts combos): it carries the chances the builder shows. Same rate limit as the header's suggestions.
 import { z } from "zod";
 import { canBeta } from "@/lib/beta";
+import { foundCache } from "@/lib/check/kalshi-find";
 import { getKalshiHomeStore, kalshiHomeOn } from "@/lib/data/kalshi-home";
 import { clientKey, rateLimit } from "@/lib/abuse";
 import { parlayAtLivePrices } from "@/lib/data/parlayBets";
@@ -23,6 +24,6 @@ export async function GET(req: Request): Promise<Response> {
     const ks = (await kalshiHomeOn(me)) ? await getKalshiHomeStore(store).catch(() => undefined) : undefined;
     const { bets: found, why } = parlaySearch(store, q.data, ks, params.get("site") === "polymarket" ? "polymarket" : "kalshi", (await requestZone()) ?? undefined);   // "tonight" is the phone's, not New York's (Dec 30)
     const bets = await parlayAtLivePrices(found, { allow: async () => !(await rateLimit("book", clientKey(req, me.user?.id))) });   // a real Kalshi request counts like the lists'
-    return Response.json({ bets, why } satisfies ParlaySearchResponse, { headers: { "Cache-Control": "private, max-age=30" } });
+    return Response.json({ bets, why } satisfies ParlaySearchResponse, { headers: foundCache(!!ks) });
   });
 }
