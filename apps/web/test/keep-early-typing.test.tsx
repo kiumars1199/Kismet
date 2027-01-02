@@ -229,7 +229,7 @@ it("'Forgot password?' with an address that is not whole: says to check it, and 
   const box = screen.getByLabelText("Email", { selector: "input" }) as HTMLInputElement;
   fireEvent.change(box, { target: { value: "not-an-email" } });
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Forgot password?" })); });
-  await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Check your email address, then choose “Forgot password?” again."));
+  await waitFor(() => expect(screen.getByRole("status").textContent).toContain("That email address looks incomplete. Fix it, then choose “Forgot password?” again."));
   expect(screen.getByRole("status").textContent).not.toContain("Enter your email above");
   expect(calls.filter((c) => c.url === "/api/auth/reset")).toEqual([]);
 });
