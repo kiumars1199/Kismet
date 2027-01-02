@@ -369,6 +369,11 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, left = f
   const [triedOn, setTriedOn] = useState(annual);
   if (triedOn !== annual) { setTriedOn(annual); setError(""); setAccountHref(null); setLoginHref(null); }
   const anyOpening = useSyncExternalStore(subOpening, () => opening, () => false);
+  // Another plan's checkout is opening (Jan 2): "Couldn't start checkout. Try again." stayed under the plan tried first, beside the
+  // other one's "Opening checkout…", and if that failed too both cards carried the line. The attempt it spoke of is over.
+  useEffect(() => {
+    if (anyOpening && !mine.current) { setError(""); setAccountHref(null); setLoginHref(null); }
+  }, [anyOpening]);
   // The lock is not let go when this button leaves the page (Dec 28, code review): the sticky bar's button goes away as the page is
   // scrolled, and that freed every other button while its checkout was still opening. It ends with the request failing, with coming
   // Back to the page, or with the page itself going (checkout opening is a full page load).
