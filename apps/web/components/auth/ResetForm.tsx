@@ -43,6 +43,16 @@ export function ResetForm({ email }: { email?: string | null } = {}) {
   // Tapped before the scripts were ready, the button made the browser send the form itself: the page loaded again with the box empty.
   // Until then it is a plain button, so an early tap does nothing and the password stays.
   const [ready, setReady] = useState(false);
+  // That early tap was then lost for good (Jan 2, slow phone): the tap is kept and made again when the scripts arrive (EarlyTaps), but it
+  // landed in the instant the button was still the plain one, so nothing was sent and nothing said so: "Save new password" looked
+  // untouched. A tap that finds the plain button is remembered, and the form is sent, once, as soon as the button is the real one.
+  const form = useRef<HTMLFormElement>(null);
+  const wanted = useRef(false);
+  useEffect(() => {
+    if (!ready || !wanted.current) return;
+    wanted.current = false;
+    form.current?.requestSubmit?.();   // the same checks and the same handler as a tap (an iPhone from before 2022 has no such call: nothing happens, as before)
+  }, [ready]);
 
   // Two taps in the same instant both got here before the button could be switched off: two saves were sent, and the second, refused
   // because the link was spent by the first, could answer last and put an error over "Password changed" (Jan 2).
@@ -94,7 +104,7 @@ export function ResetForm({ email }: { email?: string | null } = {}) {
     );
   }
   return (
-    <form method="post" onSubmit={save} className="flex flex-col gap-3">
+    <form ref={form} method="post" onSubmit={save} className="flex flex-col gap-3">
       {/* The keyboard's "Go" sends a one-box form by itself. Before this page's scripts arrive that was the browser's own send: the page
           loaded again and the password just typed was gone (Jan 1). A form whose first send button is switched off is not sent that
           way; the real button below takes over once the scripts are here. */}
@@ -116,7 +126,7 @@ export function ResetForm({ email }: { email?: string | null } = {}) {
           {show ? "Hide" : "Show"}
         </button>
       </div>
-      <button type={ready ? "submit" : "button"} className={`${btnPrimary} min-h-12 text-[15px]`} disabled={state === "busy"}>
+      <button type={ready ? "submit" : "button"} onClick={() => { if (!ready) wanted.current = true; }} className={`${btnPrimary} min-h-12 text-[15px]`} disabled={state === "busy"}>
         {state === "busy" ? "Saving…" : "Save new password"}
       </button>
     </form>

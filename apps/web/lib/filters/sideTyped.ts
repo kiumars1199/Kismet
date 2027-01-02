@@ -28,6 +28,26 @@ const TOUCHDOWN = /\b(?:touchdowns?|tds?|scorers?)\b/i, SCORES_ONE = /\b(?:anyti
 
 const BTTS = /\b(?:btts|both teams (?:to )?score)\b/i;
 
+/** "arsenal 2-0" (Jan 2): that score was last, as "not 2-0", under two other Arsenal bets. Polymarket's "Exact Score: Arsenal FC 2 - 0 Ipswich Town FC?",
+ *  its Yes, where the team named first has the first number ("arsenal lose 2-1": the lower one). undefined = no score typed, or no such bet open. */
+const SCORE = /(?:^|\s)(\d{1,2})\s?[-–:]\s?(\d{1,2})(?=\s|$)/, EXACT = /^Exact Score:\s*(.+?)\s+(\d+)\s*-\s*(\d+)\s+(.+?)\?*$/;
+export function scoreTyped(typed: string, words: string, found: readonly StoreMarket[], open: (m: StoreMarket) => boolean): Set<StoreMarket> | undefined {
+  const s = SCORE.exec(typed);
+  if (!s) return undefined;
+  const pair = [Number(s[1]), Number(s[2])], low = Math.min(...pair), high = Math.max(...pair);
+  const [mine, theirs] = /\blos(?:e|es|ing)\b/i.test(typed) ? [low, high] : /\b(?:wins?|winning|beats?)\b/i.test(typed) ? [high, low] : pair;
+  const named = wordsOf(words).filter((w) => !/^\d+$/.test(w));
+  const is = found.filter((m) => {
+    const x = EXACT.exec(m.question);
+    if (!x || !open(m)) return false;
+    const home = new Set(wordsOf(x[1]!)), away = new Set(wordsOf(x[4]!)), first = named.find((w) => home.has(w) !== away.has(w));
+    const reads = (a: number, b: number) => Number(x[2]) === a && Number(x[3]) === b;
+    if (first === undefined) return named.some((w) => home.has(w)) && (reads(mine, theirs) || reads(theirs, mine));   // "barca 3-1" against Espanyol de Barcelona: whose 3?
+    return home.has(first) ? reads(mine, theirs) : reads(theirs, mine);
+  });
+  return is.length ? new Set(is) : undefined;
+}
+
 export type SideTyped = typeof sideTyped;
 /** "chiefs not to win super bowl" listed the Chiefs to win it: Kalshi's No is the bet asked for, on any of its bets that no other word decides (Dec 31).
  *  Not "no", which may be "no change" or "no. 1". */
@@ -58,6 +78,8 @@ export function sideTyped(typed: string, words: string, found: readonly StoreMar
       return x && (exact.size ? x.off === 0 : most < 0 || (x.off !== undefined && x.off <= most)) ? m.sides[x.side] : null;
     };
   }
+  const score = scoreTyped(typed, words, found, open);
+  if (score) return (m) => (score.has(m) ? m.sides[0] : m.id.startsWith(KALSHI_ID_PREFIX) ? undefined : null);
   // "btts arsenal" listed "at least one team not to score" (Jan 1)
   if (BTTS.test(typed)) { const n = /\b(?:no|not)\b/i.test(typed) ? 1 : 0; return (m) => (/\bboth teams to score\b/i.test(m.question) && /^yes$/i.test(m.sides[0]!.outcome) ? m.sides[n] : undefined); }
   const part = partWinner(typed, asks);

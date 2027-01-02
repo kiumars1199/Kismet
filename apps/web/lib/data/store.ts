@@ -757,8 +757,10 @@ export function getKalshi(): Promise<KalshiFile | undefined> {
  *  open markets, written by the scan); a scan without it falls back to the top markets in kalshi.json. Own 120 s cache,
  *  concurrent loads de-duplicated, a failed refresh keeps the last good index. Callers check canBeta(me, "kalshi") first. */
 const kalshiIx: { at?: number; data?: KalshiIndex; inflight?: Promise<KalshiIndex | undefined>; held?: { hash: string; at: number } } = {};
+const LOST_AGAIN_MS = 5_000;
 export function getKalshiIndex(): Promise<KalshiIndex | undefined> {
   if (kalshiIx.at && Date.now() - kalshiIx.at < TTL_MS) return Promise.resolve(kalshiIx.data);
+  let lost = false;
   const load = (kalshiIx.inflight ??= (async () => {
     if (kalshiIx.data && (await heldIsCurrent("kalshi_index.json", kalshiIx.held))) return kalshiIx.data;   // unchanged: no download, no parse
     const body = await readSourceHashed("kalshi_index.json");
@@ -779,8 +781,9 @@ export function getKalshiIndex(): Promise<KalshiIndex | undefined> {
     return kalshiIx.data && kalshiIx.data.rows.length > (top?.rows.length ?? 0) ? kalshiIx.data : top;
   })()
     .then((ix) => { readyLater(ix, kalshiIx.data); return (kalshiIx.data = ix); })
-    .catch((e) => { console.warn(`[store] kalshi index failed: ${(e as Error).message}`); return kalshiIx.data; })
-    .finally(() => { kalshiIx.at = Date.now(); kalshiIx.inflight = undefined; }));
+    // No list at all and the read failed: a server that had just started went without Kalshi's bets for the whole TTL (Jan 2). Ask again soon.
+    .catch((e) => { console.warn(`[store] kalshi index failed: ${(e as Error).message}`); lost = !kalshiIx.data; return kalshiIx.data; })
+    .finally(() => { kalshiIx.at = Date.now() - (lost ? TTL_MS - LOST_AGAIN_MS : 0); kalshiIx.inflight = undefined; }));
   // Marc, Dec 8 (a payout range took 15-20 s): with an index in hand, answer with it now and let the refresh (every open Kalshi market,
   // the biggest file the app reads) finish in the background, like getStore. Only an instance with no index yet waits for it.
   if (kalshiIx.data) { keepAlive(load); return Promise.resolve(kalshiIx.data); }

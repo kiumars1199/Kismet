@@ -62,6 +62,10 @@ export const kalshiSoon = async (load: Promise<Store | undefined>, ms = 600): Pr
   return Promise.race([load.catch(() => undefined), new Promise<undefined>((r) => { t = setTimeout(() => r(undefined), ms); })]).finally(() => clearTimeout(t));
 };
 
+/** What a search found may be kept by the browser for 30 seconds, but not when Kalshi's bets were not in hand (`whole` false: a fresh server still
+ *  building its list, kalshiSoon): "celtics" typed again kept answering without Kalshi, though the list was there a second later (Jan 2). */
+export const foundCache = (whole: boolean) => ({ "Cache-Control": whole ? "private, max-age=30" : "private, no-store" });
+
 /** The side of a bet the words ask for. The likelier side was offered, so "joe burrow" gave "Joe Burrow not to score the first touchdown, 1.04x",
  *  "taylor over 80 yards" gave "79 or fewer", and "Utah" gave "Utah not to win", the favourite's bet a second time in worse words (Dec 24, Dec 26).
  *  Kalshi's Yes is the thing happening, which is what people type; "under", "not" and the like ask for No. A game's total has no such side: without

@@ -2,7 +2,7 @@
 // market. Kalshi bets first, Polymarket fills the rest. Returns at most 4 rows of id, title, side and payout multiplier, nothing else (no edge, return, chance or bands).
 // Rate-limited like /api/suggest (the "suggest" rule, per IP signed out / per user) and BotID-checked via withTier.
 import { z } from "zod";
-import { kalshiLinkHits, kalshiWordHits, mergeHits, type CheckHit } from "@/lib/check/kalshi-find";
+import { foundCache, kalshiLinkHits, kalshiWordHits, mergeHits, type CheckHit } from "@/lib/check/kalshi-find";
 import { getKalshiHomeStore, kalshiHomeOn } from "@/lib/data/kalshi-home";
 import { authEnabled } from "@/lib/auth/server";
 import { parseLink } from "@/lib/check/parse-link";
@@ -111,6 +111,6 @@ export async function GET(req: Request): Promise<Response> {
     const named = markets.length ? undefined : withoutDay(parsed.data.q, store.search.cities, tz);
     if (named) markets = find(named);
     const other = markets.length ? undefined : anyDay(parsed.data.q, store.search.cities, tz);
-    return Response.json({ markets, ...(other && find(other).length ? { any_day: other } : {}) } satisfies CheckSearchResponse, { headers: { "Cache-Control": "private, max-age=30" } });
+    return Response.json({ markets, ...(other && find(other).length ? { any_day: other } : {}) } satisfies CheckSearchResponse, { headers: foundCache(!!ks || !parsed.data.kalshi) });
   });
 }
