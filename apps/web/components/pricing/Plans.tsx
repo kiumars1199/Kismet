@@ -419,7 +419,7 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, left = f
   async function start(resumed = false) {
     if (opening) return;   // another plan's checkout is already opening
     const yearly = yearlyNow(annual);   // the period as chosen by now, which can be ahead of what this button was drawn with
-    periodNow = yearly;
+    if (yearly !== annual) periodNow = yearly;   // ahead of what is drawn: the page follows (take, and the page's first step). Otherwise nothing is kept
     const from = window.location.pathname;
     setOpening(true); mine.current = true;
     setBusy(true);
