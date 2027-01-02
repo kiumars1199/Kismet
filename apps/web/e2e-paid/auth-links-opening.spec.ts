@@ -38,6 +38,6 @@ test("header Sign up from Check a bet", async ({ page }) => {
   await page.waitForTimeout(1_500);
   await page.getByRole("banner").getByRole("link", { name: "Sign up" }).click({ noWaitAfter: true });
   await expect(page.getByTestId("opening").or(page.getByRole("heading", { level: 1, name: "Create your free account" })).first()).toBeVisible({ timeout: 1_000 });
-  await expect(page).toHaveURL(/\/signup$/, { timeout: 15_000 });
+  await expect(page).toHaveURL(/\/signup\?next=%2Fcheck$/, { timeout: 15_000 });   // Check a bet goes along since Jan 2 (header-signup-keeps-bet.spec.ts)
   await expect(page.getByTestId("opening")).toHaveCount(0);
 });
