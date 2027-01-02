@@ -10,6 +10,7 @@ import { EMAIL_NO_ENDING, EMAIL_WRONG, emailProblem, suggestEmail } from "@/lib/
 import { ADDRESS_REFUSED } from "@/lib/auth/refused";
 import { firstFormSincePageLoad, recallEmailWait, rememberEmailWait } from "@/lib/auth/email-wait";
 import { carriedEmail, keepDraft, recallDraft } from "@/lib/auth/form-draft";
+import { OUR_SIDE, failureWords } from "@/lib/auth/our-side";
 import { IN_APP_HOW, IN_APP_LINK, IN_APP_WAY_OUT, inAppBrowser, inAppGoogleLine } from "@/lib/auth/in-app";
 import { inboxLink } from "@/lib/auth/inbox-link";
 import { calmDestination, useSignedInElsewhere } from "@/components/auth/useSignedInElsewhere";
@@ -47,13 +48,8 @@ function dropErrorMark() {
 
 const post = (url: string, body: unknown) =>
   fetchEnds(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
-/** When our server answered with a fault and no words of its own (a 500 or 502 page): the person's connection is fine, so they are not
- *  sent to check it (Jan 2: every such fault said "Check your connection and try again."). */
-export const OUR_SIDE = "Something went wrong on our side. Try again in a moment.";
-const errorOf = async (res: Response | null, fallback: string) =>
-  ((await res?.json().catch(() => null)) as { error?: string } | null)?.error
-  // only a 5xx: no answer at all, an answer cut off half-way, or some other page in the way (403, 429) keeps the words it had
-  ?? (res && res.status >= 500 ? fallback.replace("Check your connection and try again.", OUR_SIDE) : fallback);
+export { OUR_SIDE };   // its words and rule: lib/auth/our-side.ts (shared with the new-password forms)
+const errorOf = failureWords;
 
 /** Under "Wrong email or password.": for an account made with an email link or with Google, which has no password to get right. */
 export const NO_PASSWORD_YET = "Signed up with an email link or Google? Then there's no password to type.";

@@ -376,10 +376,19 @@ const addTopic = (p: ParsedQuery, id: string) => {
 
 /** "over $100k", "above 100,000", "over 50000" (that found nothing on Today, Dec 29): the title says "$100,000 or above", so the word would have to be in it for nothing. */
 export const MONEY_WAY = /\b(?:over|above|under|below|past)\s+(?=\$|\d[\d,.]*k\b|\d{1,3}(?:,\d{3})+|\d{4,})/gi;
+const METALS = "gold|silver|copper|oil", WAY = "(?:go(?:es|ing)? )?(?:up|down)";
 /** What people say for a bet whose title has other words (Dec 26: each found nothing, "snow" listed rain, "next president" the European Commission's). */
 const said = (p: ParsedQuery, words: string, topic?: string) => (p.text.push(...words.split(" ")), topic && addTopic(p, topic), { kind: "text" as const, label: title(words) });
 const addType = (p: ParsedQuery, t: MarketType) => { p.marketTypes = [...new Set([...(p.marketTypes ?? []), t])]; };
 const SAID: Rule[] = [
+  // Jan 2: with no gold bet closing today, "gold price today" was the Vegas Golden Knights' game and "oil price" the Edmonton Oilers'. Gold is the metal with a price, a day or a way to go
+  // beside it, not in "gold cup" or "gold medal". "will gold go up", "s&p up today" and "price of gold" found nothing
+  [re(`(?:the )?(?:price|ounce|barrel) of (?:crude )?(${METALS})`), (m, p) => said(p, m[1]!.toLowerCase(), "finance.commodities")],
+  [re(`(?:crude )?(${METALS})(?:(?: (?:spot|closing prices?|close|prices?|futures?))+(?: ${WAY})?| ${WAY}|(?= (?:today|tonight|tomorrow|this week)))`), (m, p) => said(p, m[1]!.toLowerCase(), "finance.commodities")],
+  [re(`(s ?(?:&|and) ?p(?: ?500)?|sp ?500|spx|nasdaq(?:[ -]?100)?|dow(?: jones)?) ${WAY}`), (m, p) => said(p, m[1]!.toLowerCase().replace(/ ?(?:&|and) ?/, "&"))],
+  // "stocks" alone: the market's own bets too, not only single companies'. "nvidia stock" stays Nvidia's
+  [re(`stocks?(?! market)(?: prices?)?(?: ${WAY})?`), (_, p) => { const alone = !p.text.length && !p.topics, chip = addTopic(p, "finance.stocks"); if (alone) addTopic(p, "finance.daily-close"); return chip; }],
+  [re("hourly"), () => null],
   // Jan 2: a sport by its other names. Today answered "us football" with gas prices, "pro hockey" with basketball and "national football league" with college football; "men's tennis" found nothing
   [re("(?:american|u\\.?s\\.?a?|gridiron) football"), (_, p) => (addTopic(p, "sports.cfb"), { ...addTopic(p, "sports.nfl"), label: "Football" })],
   [re("national football league"), (_, p) => addTopic(p, "sports.nfl")],
@@ -423,7 +432,7 @@ const SAID: Rule[] = [
   [/^players?(?=\s+(?:points|pts|rebounds|assists|threes|3s|yards|touchdowns|tds|goals|shots|strikeouts|hits|home runs|receptions)(?:\s|$|[,;?!.]))/i, (_, p) => (addType(p, "props"), { kind: "type" as const, label: "Props" })],
   [re("(?:number (?:1|one)|#1|no\\.? ?1) songs?"), (_, p) => said(p, "top song")],   // Dec 31
   [re("(?:(?:number (?:1|one)|#1|no\\.? ?1|top) (?:shows? |movies? |films? )?on|most watched (?:shows? )?on) netflix"), (_, p) => said(p, "top netflix")],   // Kalshi: "Top US Netflix Show this week?"
-  [re("(?:the )?stock market"), (_, p) => addTopic(p, "finance.daily-close")],   // the S&P's and the Nasdaq's daily bets; "stocks" is single companies
+  [re(`(?:the )?stock market(?: ${WAY})?`), (_, p) => addTopic(p, "finance.daily-close")],   // the S&P's and the Nasdaq's daily bets; "stocks" is single companies
   [re("(?:wins? |winning )it all"), (_, p) => said(p, "champion")],
   [/^(?:go|goes|going)(?=\s+(?:up|down)(?:\s|$|[,;?!.]))/i, () => null],
   [re("ufc main (?:event|card)s?"), (_, p) => addTopic(p, "sports.ufc")],
@@ -631,6 +640,15 @@ export function parse(q: string, ctx: ParseCtx = {}): ParsedQuery {
     addTopic(p, "sports");
     p.chips.push({ kind: "topic", label: "Sports", raw: games[0] });
   }
+  // "who wins tonight" began with "both teams to score" (Jan 2): the winners of that day's games, in any sport or the one named
+  const wins = p.closes && !p.text.length && !p.marketTypes && !p.periods && (p.topics ?? []).every((t) => t.startsWith("sports")) ? /\bwho(?:['’]?s| is| will)?(?: going to| gonna)? win(?:s|ning)?\b/i.exec(raw) : null;
+  if (wins) {
+    if (!p.topics) addTopic(p, "sports");
+    addType(p, "moneyline");
+    p.chips.push({ kind: "type", label: "Who wins", raw: wins[0] });
+  }
+  // no sport and no team named: the games people trade most first, not a game-award vote that ends that night
+  if (wins && !p.sort && p.topics?.length === 1 && p.topics[0] === "sports") p.sort = { key: "volume", dir: "desc" };
   // A company is a word of the title, not a topic: "nvidia stock" listed every company's, and "nvidia" none, with 84 bets that name it (Dec 31)
   if (p.topics) for (const x of p.chips) {
     const id = x.kind === "topic" && Object.keys(COMPANY).find((k) => COMPANY[k] === x.label);

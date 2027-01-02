@@ -258,3 +258,45 @@ body:has(> [data-testid="opening"]) footer { display: none; }
   .compare-fit thead th { padding-left: 3px; padding-right: 3px; }
   .compare-fit thead th [data-price] { white-space: nowrap; hyphens: manual; }
 }
+
+/* Printing (Jan 2). There were no print styles: Terms or Refunds printed its near-white text on white paper (browsers leave
+   backgrounds out), with the bottom bar stamped over the words on every sheet. On paper the page takes the light theme's colours
+   (the same values as [data-theme="light"] above: keep the two in step), drops whatever is fixed to the screen, and un-sticks the rest. */
+@media print {
+  :root, [data-theme] {
+    --background: #F5F8FB;
+    --surface: #FFFFFF;
+    --surface-2: #EEF3F8;
+    --raised: #EEF3F8;
+    --input: #FFFFFF;
+    --muted-bg: #E4EAF1;
+    --border: #D6DEE8;
+    --text: #0A0D12;
+    --muted: #4A5563;
+    --faint: #5B6677;
+    --soft: #2F3946;
+    --track: #D6DEE8;
+    --accent: #145EA8;
+    --accent-hover: #0F4C8A;
+    --on-accent: #FFFFFF;
+    --accent-bg: #E3EFFA;
+    --accent-border: #A9C9E8;
+    --accent-soft: #0F3F70;
+    --accent-softer: #145EA8;
+    --nav-active: #E3EFFA;
+    --market-bar: #9AA6B4;
+    --won: #167A46;
+    --lost: #B42318;
+    --positive: #167A46;
+    --negative: #B42318;
+    --warning: #8A4B08;   /* the dark theme's amber was 2.1:1 on white (Dec 23) */
+    --glow: rgba(20, 94, 168, 0.08);
+    color-scheme: light;
+    --background: #FFFFFF;
+  }
+  html, body { background: #FFFFFF !important; }
+  .fixed, [data-testid="opening"] { display: none !important; }
+  .sticky, .lg\:sticky { position: static !important; }
+  [data-site-footer] { padding-bottom: 1.5rem !important; }   /* the room it keeps for the bottom bar */
+  a { text-decoration: underline; }
+}

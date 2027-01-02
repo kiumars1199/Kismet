@@ -1,5 +1,6 @@
 "use client";
 // /reset-password form: POST /api/auth/password/update (needs the session and reset marker the email link set).
+import { failureWords } from "@/lib/auth/our-side";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition, type FormEvent } from "react";
@@ -60,7 +61,7 @@ export function ResetForm({ email }: { email?: string | null } = {}) {
     }).catch(() => null);
     if (res?.ok) { saved.mark(); setNext(takeResetNext()); return setState("done"); }
     setState("idle");
-    setError(((await res?.json().catch(() => null)) as { error?: string } | null)?.error ?? "Couldn't save it. Check your connection and try again.");
+    setError(await failureWords(res, "Couldn't save it. Check your connection and try again."));   // a fault on our server is not blamed on their connection
   }
 
   // "Password changed" takes the focus the button had (Jan 1; the same as "Check your email", Dec 28): the form and the pressed button

@@ -72,9 +72,11 @@ export async function signupBetTitle(next: string): Promise<string | null> {
 }
 
 /** /signup?next=/m/kalshi:<ticker> for a bet Kalshi's open list does not have (Jan 2): a finished game, or a link with a character lost
- *  in a chat. The page said "Sign up free to see this bet: its chance, its price and what it pays", and after the whole sign-up the
- *  visitor met "This page doesn't exist". true only when the open list is loaded and the ticker is not in it; anything we cannot
- *  tell (Kalshi data off, the list not loaded, a lookup that failed) is false, so a bet that exists is never called gone. */
+ *  in a chat. The page said "Sign up free to see this bet: its chance, its price and what it pays". After the whole sign-up a finished
+ *  game shows how it ended (no chance, price or payout to see), and a ticker Kalshi does not know shows "This page doesn't exist".
+ *  true only when the open list is loaded and the ticker is not in it; anything we cannot tell (Kalshi data off, the list not loaded,
+ *  a lookup that failed) is false. One known gap: while only the short fallback list is loaded, an open bet outside it reads as gone;
+ *  the line says "isn't open any more, or its link is incomplete", and the sign-up still leads to the bet. */
 export async function signupBetGone(next: string): Promise<boolean> {
   const id = /^\/m\/([^/?#]+)/.exec(next)?.[1];
   if (!id) return false;
