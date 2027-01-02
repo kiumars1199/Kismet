@@ -4,7 +4,7 @@
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { MeResponse } from "@/lib/me";
-import { TRIAL_NOTE, trialOffered } from "@/components/pricing/Plans";
+import { TRIAL_NOTE, TRIAL_NOTE_MEMBER, trialOffered } from "@/components/pricing/Plans";
 
 let me: MeResponse | null = null;
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams("m=1&side=0") }));
@@ -18,7 +18,8 @@ const base: MeResponse = { user: null, tier: "free", status: null, current_perio
 const account = { id: "u1", email: "a@example.com" };
 
 describe("who the trial line is for", () => {
-  it("the same words as under a plan card's Start trial", () => expect(LIMIT_TRIAL_NOTE).toBe(TRIAL_NOTE));
+  // signed in, so not the visitor's "New here?" (Jan 2): the words a signed-in Free member reads under a plan card's Start trial
+  it("the same words as under a plan card's Start trial, for someone signed in", () => { expect(LIMIT_TRIAL_NOTE).toBe(TRIAL_NOTE_MEMBER); expect(TRIAL_NOTE).toBe(`New here? ${TRIAL_NOTE_MEMBER}`); });
   it("a signed-out visitor, and a Free account that has not had a trial", () => {
     expect(trialOpen(base)).toBe(true);
     expect(trialOpen({ ...base, user: account })).toBe(true);
@@ -49,13 +50,13 @@ describe("the limit card", () => {
     expect(screen.getByTestId("check-trial").textContent).toBe("On Pro or Premium, your first 7 days are free. Cancel anytime.");
     expect(screen.getByRole("link", { name: "See plans" }).getAttribute("href")).toBe("/pricing");
   });
-  it("a Free account that can still have the trial: the plans, and the line as before", async () => {
+  it("a Free account that can still have the trial: the plans, and the line, without the visitor's 'New here?'", async () => {
     me = { ...base, user: account }; limit();
     await act(async () => { render(<CheckClient />); });
     await waitFor(() => expect(screen.getByTestId("check-upgrade")).toBeTruthy());
     expect(screen.getByTestId("check-upgrade").textContent).toContain("Free includes 1 bet check a day, and you've used it.");
     expect(screen.queryByRole("link", { name: "Sign up free" })).toBeNull();
-    expect(screen.getByTestId("check-trial").textContent).toBe(TRIAL_NOTE);
+    expect(screen.getByTestId("check-trial").textContent).toBe(LIMIT_TRIAL_NOTE);   // signed in: without "New here?" (Jan 2)
   });
   it("an account that had its trial: the line's room is there, empty", async () => {
     me = { ...base, user: account, trialed: true }; limit();

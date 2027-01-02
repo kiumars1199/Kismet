@@ -21,5 +21,6 @@ describe("the line over the bets found", () => {
     expect(foundText(1, false, true)).toBe("1 bet found. It opens after a free sign-up.");
     expect(foundText(3, true, true)).toBe("3 bets found. They open after a free sign-up.");
     expect(foundText(1)).toBe("1 bet found. Tap it to check it.");
+    expect(foundText(25, true, true).length).toBeLessThanOrEqual(46);   // one line at 320 px, like the other wordings (review)
   });
 });

@@ -101,7 +101,10 @@ export const TRIAL_NOTE = "New here? Your first 7 days are free. Cancel anytime.
 /** The same line under a plan's own button, where the price is known: it also says what comes after the 7 days. "Start trial" stood
  *  over "Your first 7 days are free. Cancel anytime." and nothing beside it said what the card is charged then; the amount was only at
  *  the top of the card, as a price, not as what happens on day 8 (walk-through, Jan 1). The bar at the bottom already said "Then …". */
-export const trialNoteThen = (then: string) => TRIAL_NOTE.replace(" are free. ", ` are free, then ${then}. `);
+/** …and to someone signed in, whose account is known not to have had its trial (trialOffered), it is not a question (Jan 2): a Free
+ *  member of months read "New here?" under every plan button and in Check a bet's limit card. */
+export const TRIAL_NOTE_MEMBER = TRIAL_NOTE.replace("New here? ", "");
+export const trialNoteThen = (then: string, member = false) => (member ? TRIAL_NOTE_MEMBER : TRIAL_NOTE).replace(" are free. ", ` are free, then ${then}. `);
 /** The paid buttons read "Start trial": billing is on, and the visitor is signed out or on Free. */
 export const trialOffered = (ctx: PlanCtx) => !ctx.demo && ctx.billing && (!ctx.signedIn || ctx.tier === "free") && !(ctx.signedIn && ctx.trialed);
 
@@ -263,8 +266,8 @@ export function Plans({ ctx: initial, sticky = false, bodies }: { ctx: PlanCtx; 
                 // (its monthly twin, below), and this line went on saying "then $119.99 a year" over a button that starts the monthly
                 // plan (Jan 2). Until the code is here both lines are in the page and the mark picks one. "#monthly" is EARLY_MONTHLY.
                 !started && annual
-                  ? <><span className="[html:has(#monthly:target)_&]:hidden">{trialNoteThen(`${usd(p.yearly)} a year`)}</span><span data-testid={`trial-note-${p.id}-early-monthly`} className="hidden [html:has(#monthly:target)_&]:inline">{trialNoteThen(`${usd(p.monthly)} a month`)}</span></>
-                  : trialNoteThen(annual ? `${usd(p.yearly)} a year` : `${usd(p.monthly)} a month`)}</p>}
+                  ? <><span className="[html:has(#monthly:target)_&]:hidden">{trialNoteThen(`${usd(p.yearly)} a year`, ctx.signedIn)}</span><span data-testid={`trial-note-${p.id}-early-monthly`} className="hidden [html:has(#monthly:target)_&]:inline">{trialNoteThen(`${usd(p.monthly)} a month`, ctx.signedIn)}</span></>
+                  : trialNoteThen(annual ? `${usd(p.yearly)} a year` : `${usd(p.monthly)} a month`, ctx.signedIn)}</p>}
             </section>
           );
         })}

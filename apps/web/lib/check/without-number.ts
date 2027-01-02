@@ -21,3 +21,18 @@ export function withoutNumber(typed: string, tz?: string, now?: number): string 
   const rest = line?.rest.replace(/\b(?:over|under|total)\b/gi, " ").replace(/\s+/g, " ").trim();
   return rest && rest !== q && /[a-z]\S*[a-z]/i.test(rest) ? rest : withoutPlayoffs(typed);
 }
+
+/** "jokic rebounds", "mahomes interceptions", "haaland to score" with only other bets open on that player: nothing was found, in every search but by the name alone (Jan 2).
+ *  The name without what he or they do. undefined = no such words at the end, or nothing else. */
+const STAT = /\s+(?:(?:to |will )?(?:score|get|have)s?\s+)?(?:an?\s+)?(?:over|under|most|total|anytime|first|last|passing|rushing|receiving|made)?\s*(?:points?|pts|rebounds?|rebs?|boards|assists?|asts?|blocks?|steals?|turnovers?|threes|3s|3 ?pointers?|yards?|yds|touchdowns?|tds?|interceptions?|ints?|receptions?|catches|completions?|attempts?|carries|sacks?|tackles?|goals?|goal ?scorer|scorer|shots?(?: on target)?|saves|clean sheets?|corners?|cards?|strikeouts?|hits|home runs?|homers?|rbis?|double[ -]doubles?|triple[ -]doubles?|props?|to score|scores?)[?!.]*$/i;
+export function withoutStat(typed: string): string | undefined {
+  const rest = typed.trim().replace(STAT, "").trim();
+  return rest && rest !== typed.trim() && /^[\p{L}\p{M}\s.'’-]{3,}$/u.test(rest) ? rest : undefined;
+}
+/** Is one of these bets on the player named ("Nikola Jokić: Points O/U 24.5"), or are they all on one player ("sga")? Without it "longest touchdown" would list
+ *  every title with "longest". */
+export function onPlayer(rows: readonly { market: { question: string } }[], name: string): boolean {
+  const words = (x: string) => x.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").split(/[^\p{L}\p{N}]+/u).filter(Boolean), typed = words(name);
+  const players = rows.map(({ market: m }) => /^([^:]+): .*(?:O\/U|touchdown|double)/i.exec(m.question)?.[1]);
+  return players.some((who) => who && typed.length && typed.every((w) => words(who).includes(w))) || (!!players[0] && players.every((who) => who === players[0]));
+}

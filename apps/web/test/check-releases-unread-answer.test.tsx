@@ -49,3 +49,13 @@ it("a search that works is read, not cancelled", async () => {
   await waitFor(() => expect(screen.getByText("Lakers vs. Celtics")).toBeTruthy());
   expect(a.cancel).not.toHaveBeenCalled();
 });
+
+it("a pasted link's 404 is read: it says when the game has started (Jan 2)", async () => {
+  const a = answer(404, { code: "started" });
+  stub(() => a.res);
+  render(<CheckClient />);
+  fireEvent.change(screen.getByLabelText("Bet link or words"), { target: { value: "https://kalshi.com/markets/kxnhlgame/nhl-game/kxnhlgame-26dec29carpit" } });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Check" })); });
+  await waitFor(() => expect(screen.getByTestId("check-missing").textContent).toBe("That game has started. Kismet checks bets before the game only."));
+  expect(a.cancel).not.toHaveBeenCalled();
+});

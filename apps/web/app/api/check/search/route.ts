@@ -13,7 +13,7 @@ import { polyTeamRows, TEAM_BETS, TEAM_POOL } from "@/lib/check/odds";
 import { shortNames } from "@/lib/kalshiTeams";
 import { anyGame, favorites, mostTraded } from "@/lib/search/anyGame";
 import { otherSchoolsLast } from "@/lib/collegeTeams";
-import { withoutPlayoffs } from "@/lib/check/without-number";
+import { onPlayer, withoutNumber, withoutPlayoffs, withoutStat } from "@/lib/check/without-number";
 import { fullTeams, ownWordsFirst, PHRASE_POOL, phraseFirst } from "@/lib/check/phrase-first";
 import { searchable } from "@/lib/check/words";
 import { withoutOdds } from "@/lib/check/typed-odds";
@@ -114,6 +114,15 @@ export async function GET(req: Request): Promise<Response> {
     if (each) markets = inTurns(each).filter((h, i, all) => all.findIndex((x) => x.id === h.id && x.side_index === h.side_index) === i).slice(0, 4);
     const named = markets.length ? undefined : withoutDay(parsed.data.q, store.search.cities, tz);
     if (named) markets = find(named);
+    // "derrick henry 100 yards" with nothing near 100: his yards. "jokic rebounds" with only his points open: those (Jan 2). All bets has the same (lib/data/respond.ts)
+    // Not the parlay checker, as above
+    const alone = !markets.length && parsed.data.kalshi !== "first", bare = alone ? withoutNumber(parsed.data.q, tz) : undefined;
+    if (bare && !priceAsked(parsed.data.q) && !asksNothing(bare, store.search.cities)) markets = find(bare);
+    const name = markets.length || !alone ? undefined : withoutStat(bare ?? parsed.data.q);
+    if (name && !asksNothing(name, store.search.cities)) {
+      const rows = apply(store, { ...FilterState.parse({ q: name, tz, view: "markets", group_by_event: false, win_prob_min: 0 }), page_size: PHRASE_POOL }, undefined, undefined, { quick: true }).rows;
+      if (onPlayer(rows, name) || teamPlays(rows, parse(name, { cities: store.search.cities, tz }))) markets = find(name);
+    }
     const other = markets.length ? undefined : anyDay(parsed.data.q, store.search.cities, tz);
     return Response.json({ markets, ...(other && find(other).length ? { any_day: other } : {}) } satisfies CheckSearchResponse, { headers: foundCache(!!ks || !parsed.data.kalshi) });
   });

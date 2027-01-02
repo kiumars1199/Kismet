@@ -3,11 +3,12 @@
 // Only the first lookup calls /api/check (it counts toward Free's daily check); edits recompute here with the same
 // pure function the server used (lib/check/compute.ts), so nothing waits on the network.
 import { SHORT_WORDS } from "@/lib/check/copy";
+import { startedText } from "@/lib/check/started-link";
 import { eventLineOver } from "@/lib/format";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { usePush } from "@/components/shell/LinkPending";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { useEarlyText } from "@/lib/earlyText";
 import { moreHits } from "@/lib/check/moreHits";
 import type { CheckSearchResponse } from "@/app/api/check/search/route";
@@ -30,10 +31,11 @@ import { kalshiMultText } from "@/lib/mult";
 import { gapPts, NOT_A_PICK } from "@/lib/betFigures";
 import { chanceLineText } from "@/lib/chance-line";
 import dynamic from "next/dynamic";
-// Needed only once a bet has been checked, and it brings the saved-bets code with it: loaded when the page is idle or the first result
-// is on its way, not in the code a phone must read before the search box works (Jan 2).
+// Needed only once a bet has been checked, and it brings the saved-bets code with it: loaded once the page is up and idle, not in the code a phone must read before the search box works (Jan 2).
 const loadLogBet = () => import("@/components/journal/LogBetButton");
-const LogBetButton = dynamic(() => loadLogBet().then((m) => m.LogBetButton), { ssr: false, loading: () => <div aria-hidden className="min-h-11 [[data-tier=free]_&]:hidden" /> });   // its place is held the way its own "not known yet" slot holds it: not at all on Free, where it shows nothing
+// If that code cannot be fetched (the connection dropped, or the site was updated under an open tab) the button is left out: without
+// this the failure took the whole page down with it, where the button used to be unable to fail (review).
+const LogBetButton = dynamic<ComponentProps<typeof import("@/components/journal/LogBetButton").LogBetButton>>(() => loadLogBet().then((m) => m.LogBetButton, () => () => null), { ssr: false, loading: () => <div aria-hidden className="min-h-11 [[data-tier=free]_&]:hidden" /> });   // its place is held the way its own "not known yet" slot holds it: not at all on Free, where it shows nothing
 import type { BiggerResponse } from "@/app/api/check/bigger/route";
 // Inside the links to Pricing and Sign up (Dec 27): on a slow connection a tap showed nothing until the page had loaded. With this the
 // page's shape is up 150 ms after the tap; a page that is already there never shows it.
@@ -44,7 +46,7 @@ import { fetchTwice } from "@/lib/ask";
 import { fetchEnds } from "@/lib/fetchEnds";
 
 const openHref = (h: CheckHit) => `/m/${encodeURIComponent(h.id)}?side=${h.side_index}`;
-type Found = { kind: "ok"; data: CheckResponse } | { kind: "limit"; ask?: CheckAsk } | { kind: "missing" } | { kind: "error"; text: string; anyDay?: string; again?: CheckAsk; pasted?: boolean; nth?: number } | null;
+type Found = { kind: "ok"; data: CheckResponse } | { kind: "limit"; ask?: CheckAsk } | { kind: "missing"; text?: string } | { kind: "error"; text: string; anyDay?: string; again?: CheckAsk; pasted?: boolean; nth?: number } | null;
 /** What one lookup asks for. Kept with a lookup that never got an answer, so "Try again" can ask the same thing. */
 type CheckAsk = { m?: string; link?: string; side?: 0 | 1 };
 const pts = (e: number) => { const v = Math.round(e * 100); return `${v < 0 ? "−" : v > 0 ? "+" : ""}${Math.abs(v)} ${Math.abs(v) === 1 ? "point" : "points"}`; };
@@ -90,7 +92,7 @@ export function refusedText(status: number): string | null {
 /** The limit card for a signed-out visitor: what happened, and the free way on. */
 export const LIMIT_SIGNED_OUT = "Today's free check on this connection has been used. Sign up free to get your own check every day.";
 export const LIMIT_TRIAL_NOTE_OUT = "On Pro or Premium, your first 7 days are free. Cancel anytime.";
-export const LIMIT_TRIAL_NOTE = "New here? Your first 7 days are free. Cancel anytime.";
+export const LIMIT_TRIAL_NOTE = "Your first 7 days are free. Cancel anytime.";   // signed in, trial not used (trialOpen): known, so not the visitor's "New here?" (Jan 2)
 /** Who can still start a trial, as far as the browser knows (Plans' trialOffered; checkout decides again): a visitor or a Free account that has not had one. */
 export const trialOpen = (me: Pick<MeResponse, "user" | "tier" | "trialed" | "demo" | "billing"> | null): boolean =>
   !!me && !me.demo && me.billing && me.tier === "free" && !(me.user && me.trialed);
@@ -227,8 +229,8 @@ export function CheckClient({ limitedNow = false, limitedOut = false, noSession 
     try {
       const r = await fetchEnds("/api/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, stake: DEFAULT_STAKE }) });
       // An answer whose body is never read stays open in the browser (seen Dec 24: the daily-limit answer held its request for as long as the
-      // page lived). These three don't need the body: let it go.
-      if (!r.ok || old()) void r.body?.cancel().catch(() => undefined);
+      // page lived). These don't need the body: let it go. A pasted link's 404 does: it says when the game has started.
+      if ((!r.ok && !(r.status === 404 && body.link)) || old()) void r.body?.cancel().catch(() => undefined);
       if (old()) {
         // The person moved on before this answer came (Back while "Looking it up…"), but the check was still used (Dec 28, interruption
         // review): the page went on saying "1 check a day" and the next bet tapped met the limit unannounced. How many are left is about
@@ -243,7 +245,10 @@ export function CheckClient({ limitedNow = false, limitedOut = false, noSession 
       }
       if (tooFast(r)) return setFound({ kind: "error", text: TOO_FAST, again: body.m ? body : undefined, pasted, nth: mine });   // with "Try again", as when the connection fails
       if (r.status === 429) { setLeft(0); if (known.current) keepLeft(0, who.current); else owed.current = { n: 0 }; return setFound({ kind: "limit", ask: body }); }
-      if (r.status === 404) return setFound({ kind: "missing" });
+      if (r.status === 404) {
+        const text = body.link ? await startedText(r) : undefined;
+        return old() ? undefined : setFound({ kind: "missing", text });
+      }
       // with "Try again" for a bet opened by its address (Jan 1): the message said to try again and there was nothing to tap, the
       // rows it was picked from were gone, and Check with the empty box only asked for a team
       if (!r.ok) return setFound({ kind: "error", text: refusedText(r.status) ?? "Something went wrong. Try again in a moment.", ...(r.status >= 500 && body.m ? { again: body, pasted, nth: mine } : {}) });
@@ -633,7 +638,7 @@ export function CheckClient({ limitedNow = false, limitedOut = false, noSession 
       {!busy && hits.length === 0 && text && found === null && null}
 
       {found?.kind === "missing" && (
-        <p data-testid="check-missing" data-check-answer tabIndex={-1} role="alert" style={deepLink ? { minHeight: "var(--miss-h)" } : undefined} className="scroll-mt-3 rounded-card border border-border bg-surface p-4 text-sm text-soft">We couldn&apos;t find an open bet at that link. Try searching by words above.</p>
+        <p data-testid="check-missing" data-check-answer tabIndex={-1} role="alert" style={deepLink ? { minHeight: "var(--miss-h)" } : undefined} className="scroll-mt-3 rounded-card border border-border bg-surface p-4 text-sm text-soft">{found.text ?? "We couldn't find an open bet at that link. Try searching by words above."}</p>
       )}
       {/* announced (Dec 25): these two answers were plain text, so a screen reader heard nothing after a tap on Check that failed */}
       {/* keyed by the attempt: "Try again" failing again shows the same words, and an alert whose words did not change is not read out twice */}

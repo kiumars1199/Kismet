@@ -28,7 +28,7 @@ const SPELLED = new Set(("draymond salah haaland mbappe messi ronaldo neymar bel
 const WORDS = new Set(("recession wheat sugar cattle bonds trial independent flood chess poker interception interceptions birdie ballon singer concert streaming premiere iphone border alive loser losers police valentine " +
   "bread burger water solar trucks crash marines bombs shooter terror swing bettor words phrase leaks winger pitcher catcher batter running punter coaches managers owner owners pitch mascot batting streak trick walks " +
   "comedy drama anime manga marvel franchise watches sculpture novel nobel hiking hunting kitten fence media hackers server april loans debit nurse diving luger padel ashes serie squid " +
-  "joker bridgerton andor zelda matrix letterman colbert rogan ellen parton willie daytona cotton layoffs mcdonalds paramount slack settlement execution").split(" "));
+  "joker bridgerton andor zelda matrix letterman colbert rogan ellen parton willie daytona cotton layoffs mcdonalds paramount slack settlement execution fight fights").split(" "));
 /** Manchester City against Leeds United holds both words of "manchester united" (Dec 31). */
 const otherManchester = (m: StoreMarket): boolean => { const t = `${m.question} ${m.event}`; return /manchester city/i.test(t) && !/man(?:chester)? u/i.test(t); };
 /** The awards, not a man: "oscars" listed Oscar Delp's touchdown (Dec 31). */
