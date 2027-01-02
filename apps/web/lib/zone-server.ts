@@ -3,6 +3,7 @@ import "server-only";
 import { cookies, headers } from "next/headers";
 import { unstable_rethrow } from "next/navigation";
 import { TZ_COOKIE, TZ_HEADER, pickZone } from "./zone";
+import { holdsSession } from "@/lib/auth/service-down";
 
 /** `zone`: the zone to render in (cookie, else Vercel header, else null); `saved`: the cookie's own zone, if any. */
 export async function requestClock(): Promise<{ zone: string | null; saved: string | null }> {
@@ -23,7 +24,10 @@ export const requestZone = async (): Promise<string | null> => (await requestClo
  *  cookie still counts); every gate checks the session itself. */
 export async function hasSessionCookie(): Promise<boolean> {
   try {
-    return (await cookies()).getAll().some((c) => c.name.startsWith("sb-"));
+    // The session cookie itself, by the rule the middleware and /api/me use (Jan 2). Any "sb-" cookie counted, and asking for an email
+    // link or a password reset leaves one (sign-in in progress, kept for over a year): a visitor with no account then got the signed-in
+    // shell on every page that is built per request: member links in the footer, account calls that were refused, a slower first paint.
+    return holdsSession((await cookies()).getAll().map((c) => c.name));
   } catch (e) {
     unstable_rethrow(e);
     return false;
