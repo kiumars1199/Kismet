@@ -191,7 +191,7 @@ function Combobox() {
     else p.delete("q");
     const qs = p.toString();
     const href = `${here ? pathname : "/markets"}${qs ? `?${qs}` : ""}`;
-    if (here) softNav(href);
+    if (here) softNav(href, { scroll: true });   // its best matches are at the top: on a computer the page stayed far down the list, several results in (Jan 2)
     else push(href, { scroll: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [here, params, pathname, push, recent]);
