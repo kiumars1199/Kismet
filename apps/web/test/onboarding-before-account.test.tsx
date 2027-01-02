@@ -16,7 +16,7 @@ vi.mock("@/lib/repo", () => ({
   getRepo: () => ({ profile: { patch }, profileSnapshot: () => row }),
 }));
 let gate: Promise<void> = Promise.resolve();
-vi.mock("@/lib/repo/hooks", () => ({ useProfile: () => row }));
+vi.mock("@/lib/repo/hooks", () => ({ useProfile: () => row, useRepoReady: () => true }));
 vi.mock("@/components/settings/TopicsPicker", () => ({ TopicsPicker: () => null }));
 const { Onboarding } = await import("@/components/onboarding/Onboarding");
 
