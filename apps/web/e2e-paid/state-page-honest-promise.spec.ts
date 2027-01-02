@@ -8,7 +8,7 @@ test("the state page says what a pick will and will not tell you, and fits a sma
   await page.goto("/state");
   const picker = page.getByTestId("state-picker");
   await expect(picker).toContainText("Polymarket bets then show whether you can place them there.");
-  await expect(picker).toContainText("Kalshi doesn't publish a list of states, so its bets say to check with Kalshi.");
+  await expect(picker).toContainText("We don't have a state list for Kalshi, so its bets say to check with Kalshi.");
   await expect(picker).not.toContainText("on Kalshi bets, under");
 
   await page.getByTestId("state-select").selectOption("TX");
