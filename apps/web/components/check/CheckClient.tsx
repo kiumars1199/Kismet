@@ -53,7 +53,6 @@ export const paysTile = (x: number, id: string): string => { const t = paysAfter
 export const gapWords = (gap: number): string => { const n = Math.round(Math.abs(gap) * 1000) / 10; return `${n} ${n === 1 ? "point" : "points"}`; };
 
 /** No answer came back at all: the phone's connection, nearly always. */
-
 export const NO_CONNECTION = "Couldn't reach Kismet. Check your connection and try again.";
 /** A search that failed. With the connection down it said "Search is unavailable right now", which blames the site and names nothing to do
  *  (Dec 24), while a pasted link said to check the connection. fetch() throws a TypeError when no answer arrives; anything else is ours. */
