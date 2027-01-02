@@ -45,10 +45,13 @@ type Found = { kind: "ok"; data: CheckResponse } | { kind: "limit"; ask?: CheckA
 type CheckAsk = { m?: string; link?: string; side?: 0 | 1 };
 const pts = (e: number) => { const v = Math.round(e * 100); return `${v < 0 ? "−" : v > 0 ? "+" : ""}${Math.abs(v)} ${Math.abs(v) === 1 ? "point" : "points"}`; };
 
-/** Said after "We don't rate this bet" when the tiles beside it show our chance above the price. Never for a bet whose chance IS the
- *  price (`honest`: no chance of ours is shown), nor under half a point apart. A description of our checks, not advice. */
+/** Said after "We don't rate this bet" when the tiles beside it show our chance above the price: by the whole percents the tiles print
+ *  (70.4% over 69.6% is "70%" and "70%": nothing to explain). Never for a bet whose chance IS the price (`honest`: no chance of ours
+ *  is shown), and only for the side that was checked (`asked`): the other side of a bet we rate is unrated for another reason, that
+ *  the checks were run for the side asked (review, Jan 2). A description of our checks, not advice. */
 export const GAP_NOT_ENOUGH = " Our chance is above the price, but a gap alone isn't enough: a bet has to pass every check we run.";
-export const gapNotEnough = (gap: number | null, honest: boolean): string => (!honest && gap !== null && gap >= 0.005 ? GAP_NOT_ENOUGH : "");
+export const gapNotEnough = (chance: number | null, price: number | null, honest: boolean, asked: boolean): string =>
+  !honest && asked && chance !== null && price !== null && Math.round(chance * 100) > Math.round(price * 100) ? GAP_NOT_ENOUGH : "";
 
 /** The "Pays" tile of one checked bet. Just above 1 (a bet near 100%) it read "1.00x" beside "A $10 bet brings back $10.03" (Jan 2):
  *  never "1.00x" for a payout above 1, on any venue. Cut, not rounded up. The parlay checker keeps its own text (lib/check/pays). */
@@ -500,7 +503,7 @@ export function CheckClient({ limitedNow = false, limitedOut = false, noSession 
     if (!buyable) return { label: "NOT RATED", good: false, line: "No Polymarket US price right now, so there is nothing to buy at the listed price. We don't rate it." };
     // Jan 2: "NOT RATED" beside "Our chance 78% · Price 70%" read as a bargain we refused to rate, with no reason. Said plainly: a gap
     // alone is not enough (lib/betFigures.ts NOT_A_PICK: lower confidence, an unproven topic, or a failed price check).
-    if (!rated) return { label: "NOT RATED", good: false, line: `${NOT_A_PICK}.${gapNotEnough(r.gap, !!data?.honest)}${data?.honest ? ` The chance below is what ${cur.base.shown?.basis === "sharp" ? "sharp sportsbooks say" : "the market's price says"}, not a promise.` : ""}` };
+    if (!rated) return { label: "NOT RATED", good: false, line: `${NOT_A_PICK}.${gapNotEnough(r.chance, r.price, !!data?.honest, side === data?.side)}${data?.honest ? ` The chance below is what ${cur.base.shown?.basis === "sharp" ? "sharp sportsbooks say" : "the market's price says"}, not a promise.` : ""}` };
     const st = stars({ roi_pct: (r.chance * r.multiplier - 1) * 100, model_neff: cur.base.n });
     const gp = r.gap === null ? null : Math.round(Math.abs(r.gap) * 100);
     // Under one point the Gap tile keeps a decimal ("+0.6 pts", lib/betFigures gapPts), and this line rounded it up: "1 point above"
@@ -516,7 +519,7 @@ export function CheckClient({ limitedNow = false, limitedOut = false, noSession 
     // Plainer words (owner, Jan 1): "PRICED BELOW OUR CHANCE" read as jargon to a first-time visitor. Still a description of the price
     // against our chance, never advice to bet.
     return { label: "COSTS LESS THAN ITS CHANCE", good: true, line: `Costs less than its chance. ${gapLine}` };
-  }, [r, cur, buyable, rated, data?.honest]);
+  }, [r, cur, buyable, rated, data?.honest, side, data?.side]);
   // The other side, said aloud (Dec 28, accessibility review): tapping "Colts" swapped the whole answer (the verdict, the chance, the
   // payout) and a screen reader heard only the button. Said once the new side's numbers are worked out; cleared by a new answer.
   const switched = useRef(false);

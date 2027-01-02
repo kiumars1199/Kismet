@@ -233,3 +233,15 @@ export const SAME_FOR_EVERYONE =
  *  table on the same page, and stayed when the Free delay was set to none. Only Polymarket's prices come later on Free, and only then. */
 export const sameForEveryone = (freeDelayMin: number): string =>
   `The bets are picked the same way for everyone, never from your own bets. Free shows fewer of them${freeDelayMin > 0 ? ", with Polymarket prices a little later" : ""}.`;
+
+/** Under this many games the two percentages can differ by luck alone (the same number Results uses: components/results/KalshiRecord.tsx). */
+export const ENOUGH_KALSHI_GAMES = 200;
+/** The Kalshi games record in one line, in the words of the Results page ("Won 72% of 64 games since Nov 9 · The price said 67%"), for a
+ *  page that has no other live record to show. Null until a game has been graded. A description of what happened, never a forecast. */
+export function kalshiGamesLine(f: { all: { n: number; won: number | null; said: number | null; ret: number | null }; meta: { since: number | null } } | null | undefined): string | null {
+  // the same rule as Results (KalshiRecord.tsx): nothing until all three figures exist. The win share never stands without the money
+  // result beside it (review, Jan 2): a record can win more often than the price said and still lose money.
+  if (!f || !f.meta.since || !f.all.n || f.all.won === null || f.all.said === null || f.all.ret === null) return null;
+  const n = f.all.n;
+  return `Kalshi games since ${sinceDay(f.meta.since)}: ${pct(f.all.won)} of ${exactCount(n)} won; the price said ${pct(f.all.said)}. Return ${ret(f.all.ret * 100)} after the fee.${n < ENOUGH_KALSHI_GAMES ? " Too few games to judge yet." : ""}`;
+}

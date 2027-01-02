@@ -13,9 +13,13 @@ concurrency:
   group: web-ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Every merge to `final` started two full runs of the same commit: this push, and pull request #2, whose branch is `final` itself. Twenty machines'
+# worth, and on Jan 2 the live check waited over 40 minutes for one. Each job skips that second run only (a push has no pull request; the owner's name is in the label, so a fork's branch called "final" is tested like any other): the push runs
+# every test, and its results show on the pull request too, which is the same commit.
 jobs:
   # Lint, types, unit tests, production build and the bundle budgets.
   checks:
+    if: github.event.pull_request.head.label != 'kiumars1199:final'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -31,6 +35,7 @@ jobs:
 
   # Demo-mode smoke flows (Chromium and WebKit); builds and serves the app itself (playwright.config.ts webServer).
   e2e-demo:
+    if: github.event.pull_request.head.label != 'kiumars1199:final'
     runs-on: ubuntu-latest
     # 40, as e2e-paid: 12 min of tests, and a slow apt mirror can take 13 min of setup. At 25 it was cancelled as its last test passed
     # (Dec 24, #506: 393 of 393 had passed; #498 the same day).
@@ -54,6 +59,7 @@ jobs:
 
   # T-hon1: a scan with no Best bet at all (the engine fails closed). Its own data and production build (playwright.zero.config.ts).
   e2e-zero:
+    if: github.event.pull_request.head.label != 'kiumars1199:final'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -78,6 +84,7 @@ jobs:
   # machines (each its own job); the WebKit (iPhone) specs run in their own job below. Together they are exactly the
   # tests of `playwright test -c playwright.paid.config.ts` (the PR checked the test-ID lists). None is skipped.
   e2e-paid:
+    if: github.event.pull_request.head.label != 'kiumars1199:final'
     runs-on: ubuntu-latest
     # 40, not 25: shard 3 runs ~18 min of tests, and a lockfile change misses the browser cache, which adds ~12 min of
     # apt install-deps (Dec 4, #209: shard 3 was cancelled at 25 min with every test so far passing).
@@ -114,6 +121,7 @@ jobs:
   # library, so there is no apt download (installing WebKit's libraries took about 10 min on a runner). The image tag
   # must match @playwright/test; the first step fails loudly if it ever doesn't.
   e2e-paid-webkit:
+    if: github.event.pull_request.head.label != 'kiumars1199:final'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     container: mcr.microsoft.com/playwright:v1.65.1-noble
@@ -143,7 +151,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     needs: [checks, e2e-demo, e2e-paid, e2e-paid-webkit]
-    if: always()
+    if: always() && github.event.pull_request.head.label != 'kiumars1199:final'
     steps:
       - env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
@@ -155,6 +163,7 @@ jobs:
 
   # docs/15 § Secrets and supply chain: secret scan of the full history, and known-vulnerability audits.
   supply-chain:
+    if: github.event.pull_request.head.label != 'kiumars1199:final'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -182,6 +191,7 @@ jobs:
           audit --no-deps --disable-pip -r ops/requirements.lock
 
   python:
+    if: github.event.pull_request.head.label != 'kiumars1199:final'
     runs-on: ubuntu-latest
     timeout-minutes: 25   # 15 for install + tests, plus the best-effort live report's own 6 min, so the report can never time the job out
     steps:
