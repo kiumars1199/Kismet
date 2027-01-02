@@ -4,7 +4,7 @@
 // "barcelna" finds Barcelona while exact searches ("texans") never pick up look-alikes ("texas").
 // A pasted Polymarket URL or event slug matches `slug`. Aliases are expanded by the parser (lib/search/parse.ts).
 import { TAXONOMY, topicsOf } from "@/lib/taxonomy";
-import { collegeWords, otherSchool } from "@/lib/collegeTeams";
+import { COLLEGE, collegeWords, missesSchool, otherSchool, polySchoolWords } from "@/lib/collegeTeams";
 import { leagueWords } from "@/lib/kalshiLeagues";
 import { gameCode, kalshiGameKey, kalshiSearchRank } from "@/lib/kalshiGame";
 import { KALSHI_ID_PREFIX } from "@/lib/kalshiId";
@@ -114,7 +114,7 @@ export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string,
       m.question, m.event,
       // "Points O/U 24.5" with a Yes and a No has neither word, so "shai over 24.5" found nothing (Jan 1)
       m.sides.map((s) => s.outcome).join(" ") + (/\bO\/U \d/.test(m.question) && /^yes$/i.test(m.sides[0]!.outcome) ? " Over Under" : ""),
-      [...names, ...kalshiNicknames(m.kalshi_ticker), ...leagueWords(m.kalshi_ticker), ...(m.kalshi_ticker ? collegeWords(m.kalshi_ticker, m.question, m.sides[0]?.outcome) : []), ...shortNames(`${m.question} ${m.event}`)].join(" "),
+      [...names, ...kalshiNicknames(m.kalshi_ticker), ...leagueWords(m.kalshi_ticker), ...(m.kalshi_ticker ? collegeWords(m.kalshi_ticker, m.question, m.sides[0]?.outcome) : polySchoolWords(m)), ...shortNames(`${m.question} ${m.event}`)].join(" "),
       [...m.tags, ...m.tags.flatMap((t) => CUPS[t] ?? []), m.niche, ...(m.kalshi_ticker ? [] : teamCities(m.niche, `${m.question} ${m.event}`)), ...[...topicsOf(m)].map((id) => (id === "weather.precipitation" ? "Precipitation" : TAXONOMY[id]?.label ?? ""))].join(" "),
     ]);
   }
@@ -153,6 +153,8 @@ export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string,
       const put = res.length ? null : unswapped(q, (w) => bets.knows(w, typo));
       if (put) res = bets.search(put, typo);
       if (AWARDS.test(typed)) res = res.filter(({ doc }) => markets[doc]!.category !== "sports");
+      const misses = missesSchool(typed);
+      if (misses) res = res.filter(({ doc }) => { const m = markets[doc]!; return !COLLEGE.has(m.niche) || !misses(`${m.question} | ${m.event} | ${m.sides[0]?.outcome}`); });
       if (/\bmanchester united\b/.test(q)) res = res.filter(({ doc }) => !otherManchester(markets[doc]!));
       // "colts" listed 36 first-touchdown bets before the game itself (Dec 26: short titles score higher). Of one game's bets who wins comes first,
       // then the spread and the total; the game as a whole keeps the place its best match earned.

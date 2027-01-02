@@ -33,6 +33,25 @@ it.each(["signup", "login"] as const)("%s: the tick made before the scripts goes
   expect(sent.get("next")).toBe("/pricing");
 });
 
-it("the browser's own 'please tick' bubble stays off: the page shows its own line", () => {
-  expect(serverPage("signup").form.noValidate).toBe(true);
+// Jan 2: until the scripts run, nothing of ours can show a line, and the unticked form was sent: the page came back with "Tick the box…"
+// and the email just typed gone. For that time only, the browser does the asking (the box is this form's, and required), so nothing is sent.
+it.each(["signup", "login"] as const)("%s, before the scripts: the browser itself stops an unticked Google tap", (mode) => {
+  const { form, box } = serverPage(mode);
+  expect(form.noValidate).toBe(false);
+  expect(box.required).toBe(true);
+  expect(form.checkValidity()).toBe(false);
+  box.checked = true;
+  expect(form.checkValidity()).toBe(true);
+});
+
+it.each(["signup", "login"] as const)("%s, with the scripts: the browser's own 'please tick' bubble is off, and the page shows its own line", async (mode) => {
+  const { act, cleanup, render } = await import("@testing-library/react");
+  document.body.innerHTML = "";
+  let view!: ReturnType<typeof render>;
+  await act(async () => { view = render(<LoginForm mode={mode} next="/pricing" />); });
+  const form = view.container.querySelector<HTMLFormElement>('form[action="/api/auth/google"]')!;
+  expect(form.noValidate).toBe(true);
+  // Log in by password never needed the tick: once the page is live its box is not announced as required
+  expect(view.container.querySelector<HTMLInputElement>('input[type="checkbox"]')!.required).toBe(mode === "signup");
+  cleanup();
 });

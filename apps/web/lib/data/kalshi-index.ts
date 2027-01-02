@@ -10,7 +10,7 @@ import { MONEY_WAY, STOP, parse } from "@/lib/search/parse";
 import { plainLines } from "@/lib/search/typed";
 import { swaps, typo } from "@/lib/search/index";
 import { distance } from "@/lib/search/wordIndex";
-import { collegeWords } from "@/lib/collegeTeams";
+import { collegeWords, missesSchool, otherSchool } from "@/lib/collegeTeams";
 import { leagueWords } from "@/lib/kalshiLeagues";
 import { priceAsked, priceOff } from "@/lib/check/typed-price";
 import { eachOf, inTurns, severalAsked } from "@/lib/check/several";
@@ -449,7 +449,10 @@ function wordHits(ix: KalshiIndex, query: KalshiQuery, now: number): number[] {
   // "nfl mvp", "super bowl": the likeliest name first, not the most traded. By what buyers offer: a name nobody wants can be on sale at 99%
   if (words.length && !said?.odds) hits = likeliestFirst(hits, (i) => { const t = ix.rows[i]!; return isNamedAnswer(t[0], t[2]) ? questionOf(t[0]) : undefined; }, (i) => ix.rows[i]![5] ?? 0);
   const named = wholeFirst(ix, hits, words), theirs = new Set(named.filter((i) => nicknamed(ix.rows[i]![0], words)));
-  return theirs.size && theirs.size < named.length ? [...theirs, ...named.filter((i) => !theirs.has(i))] : named;
+  const order = theirs.size && theirs.size < named.length ? [...theirs, ...named.filter((i) => !theirs.has(i))] : named;
+  // "penn" began with Penn St., "unc" with UNC Asheville (Jan 2), as on Today
+  const other = query.q ? otherSchool(query.q) : undefined, last = new Set(other ? order.filter((i) => { const t = ix.rows[i]!; return other({ niche: t[3].split(".")[1] ?? "", event: t[1] }); }) : []);
+  return last.size ? [...order.filter((i) => !last.has(i)), ...last] : order;
 }
 
 /** The rows that have a word's letters anywhere, in order: the only ones `wordIn` and a nickname can match. One search looks through the list up to ten
@@ -487,13 +490,14 @@ function matches(ix: KalshiIndex, query: KalshiQuery, words: string[], now: numb
   const topics = query.topics?.length ? query.topics : undefined;
   const cats = query.categories?.length ? query.categories : undefined;
   const hits: number[] = [], inside: number[] = [];   // inside: some word is only in the middle of another
-  const some = words.length ? rowsWith(ix, words) : undefined;
+  const some = words.length ? rowsWith(ix, words) : undefined, misses = words.length && query.q ? missesSchool(query.q) : undefined;
   for (let k = 0, n = (some ?? ix.rows).length; k < n; k++) {
     const i = some ? some[k]! : k, t = ix.rows[i]!;
     if (!listed(t, now)) continue;
     if (topics && !topics.some((id) => inTopic(t[3], id))) continue;
     if (cats && !cats.some((id) => inTopic(t[3], id))) continue;
     if (read && !fits(t, read, feeMultOf(ix, t))) continue;
+    if (misses && t[0].startsWith("KXNCAA") && misses(`${t[1]} | ${t[2]}`)) continue;
     if (words.length) {
       const { hay, nick } = ix.words(i);
       let least = 2;
