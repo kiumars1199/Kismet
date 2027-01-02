@@ -13,3 +13,9 @@ export function availabilityLine(venue: VenueKey, stateName: string | null, stat
   if (status === "restricted") return `${name}: not available in ${stateName}`;
   return `Check ${name} for ${stateName}`;
 }
+
+/** What the state picker promises (Jan 2). It said "Bets then show whether you can place them there (on Kalshi bets, under 'Why this
+ *  bet?')", and a Kalshi bet then said "Check Kalshi for Texas" for every state: we have no verified state list for Kalshi, so no state
+ *  is marked either way. The promise now says which bets get an answer. A test holds it to config/venue-availability.json: the day a
+ *  Kalshi state is verified, it fails and this sentence is rewritten. */
+export const STATE_PROMISE = "Polymarket bets then show whether you can place them there. For Kalshi bets, check with Kalshi.";
