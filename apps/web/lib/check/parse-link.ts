@@ -14,7 +14,7 @@ const AROUND = { before: /^[<(\["'“‘]+/, after: /[.,;:!?)\]>"'”’]+$/ };
 const VENUE_LINK = /(?:https?:\/\/)?(?:(?:www|app|trade)\.)?(?:polymarket\.(?:com|us)|kalshi\.com|kismetodds\.com)\/\S+/gi;
 /** A link pasted twice with nothing between ("https://kalshi.com/…-houhttps://kalshi.com/…-hou": a second tap on Paste) reads as one
  *  long address that goes nowhere: "We couldn't find an open bet at that link" (Jan 2). A new "http(s)://" in the middle starts a new one. */
-const unglue = (s: string) => s.replace(/([^\s<(\["'“‘])(?=https?:\/\/)/gi, "$1 ");   // not after an opening "<", "(" or quote: that is one link with something around it
+const unglue = (s: string) => s.replace(/([^\s<(\["'“‘])(?=https?:\/\/)/gi, "$1 ");   // not after an opening "<", "(" or quote: that is one link with something around it. No look-behind: older iPhones cannot read one (e2e/older-iphones.spec.ts)
 export function linkIn(input: string): string {
   const raw = input.trim();
   const apart = unglue(raw);
