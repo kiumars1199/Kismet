@@ -121,6 +121,25 @@ describe("the account service itself fails while a link is opened", () => {
   });
 });
 
+// Jan 2: a 429 from the account service is "too many at once", and leaves the link unused. It was reported as a dead link.
+describe("a link the account service held back (429) is not called dead", () => {
+  const open = async (next: string) => {
+    const body = new URLSearchParams({ token_hash: "abc", type: "magiclink", next });
+    const res = await POST(new Request("https://kismetodds.com/auth/callback", { method: "POST", body, headers: { origin: "https://kismetodds.com", "content-type": "application/x-www-form-urlencoded" } }));
+    return res.headers.get("location")!;
+  };
+  it("says to wait and tap it again, and keeps the page to go to", async () => {
+    verifyOtp.mockResolvedValueOnce({ data: { user: null }, error: { name: "AuthApiError", status: 429, message: "over_request_rate_limit" } } as never);
+    const to = await open("/bets");
+    expect(to).toContain("/login?error=held&next=%2Fbets");
+    expect(to).not.toContain("error=link");
+  });
+  it("a held password-reset link carries no page to go to (that page works only right after a link)", async () => {
+    verifyOtp.mockResolvedValueOnce({ data: { user: null }, error: { name: "AuthApiError", status: 429, message: "over_request_rate_limit" } } as never);
+    expect(new URL(await open("/reset-password")).search).toBe("?error=held");
+  });
+});
+
 // Jan 1: two endings that said the wrong thing, or nothing
 describe("links that did not sign anyone in", () => {
   const post = async (fields: Record<string, string>) => (await POST(new Request("https://kismetodds.com/auth/callback", { method: "POST", body: new URLSearchParams(fields), headers: { origin: "https://kismetodds.com", "content-type": "application/x-www-form-urlencoded" } }))).headers.get("location")!;

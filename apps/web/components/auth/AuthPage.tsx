@@ -18,6 +18,8 @@ const ERRORS: Record<string, string> = {
   google: "Google sign-in didn't start. Try again, or use your email.",
   "google-back": "Google sign-in wasn't finished. Try again, or use your email.",
   rate: "Too many sign-in tries. Wait a minute and try again.",
+  // the link was not tried at all (too many at once), so it is still good: nothing to request again (Jan 2)
+  held: "We couldn't check that link just now. Wait a minute, then tap the link in your email again: it still works.",
   unavailable: "Sign-in isn't available right now. Try again in a minute.",
   closed: "New sign-ups are paused right now. Existing accounts can still log in.",
   others: "You're signed out on this device, but we couldn't sign out your other devices just now. Log in and tap \"Sign out everywhere\" again.",
