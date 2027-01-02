@@ -9,6 +9,8 @@ import { gameStarted } from "@/lib/data/kalshi-detail";
 import { freeTopRows } from "@/lib/data/respond";
 import { isKalshiGame } from "@/lib/kalshiGame";
 import { KalshiDetail } from "@/components/market/KalshiDetail";
+import { isClosed } from "@/components/watch/MyList";
+import { gameTime, timeIsStart } from "@/lib/format";
 import type { KalshiIndexFile } from "@/lib/types";
 import type { Row } from "@/lib/filters/apply";
 
@@ -44,6 +46,18 @@ describe("games that have started are not bets", () => {
     const rows: Tuple[] = [row("A-1"), row("B-1", { 10: SCAN + 100 }), row("C-1", { 10: SCAN - 100 })];
     const ix = indexFromFile({ meta: { source: "Kalshi", attribution: "", fetched_at: SCAN, n: 3, columns: [] }, rows });
     expect(searchKalshi(ix, { page: 1, page_size: 10 }, SCAN).rows.map((r) => r.ticker).sort()).toEqual(["A-1", "B-1"]);
+  });
+
+  it("a game under way reads Started at its start, not Closed at Kalshi's deadline two days on, and is over in My list (Jan 2)", () => {
+    const t = row("KXNFLGAME-26DEC06INDHOU-HOU", { 9: SCAN + 47 * 3600, 10: SCAN - 3600 }), m = kalshiBetMarket(t, new Map(), SCAN, undefined, true)!;
+    expect(m.closes_at).toBe(SCAN - 3600);
+    expect(timeIsStart(m)).toBe(true);
+    expect(isClosed(m as never, null, SCAN * 1000)).toBe(true);
+    const html = renderToStaticMarkup(createElement(KalshiDetail, { m, sideIndex: 0, nowS: SCAN, zone: "America/New_York" }));
+    expect(html).toContain(`Started ${gameTime(SCAN - 3600, SCAN * 1000, "America/New_York", true)}`);
+    expect(html).not.toContain("Closed");
+    // a golf tournament under way is no game: its real close
+    expect(kalshiBetMarket(row("KXPGATOUR-THMA27-SSCH", { 3: "sports.golf", 9: SCAN + 47 * 3600, 10: SCAN - 3600 }), new Map(), SCAN, undefined, true)!.closes_at).toBe(SCAN + 47 * 3600);
   });
 
   it("the detail page says the game has started and has no bet button", () => {
