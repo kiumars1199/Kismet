@@ -115,7 +115,9 @@ export function Dialog({ open, onClose: shut, title, children, locked = false }:
   }, [open]);
   return (
     <dialog
-      ref={ref} aria-label={title} onClose={onClose} onCancel={(e) => { if (locked) e.preventDefault(); }}
+      // A second Escape (or Back) shuts a window whatever the first was told (the browser allows one refusal): while locked it is opened
+      // again at once, or its answer would land in a shut window that "open" could no longer reopen (review, Jan 2).
+      ref={ref} aria-label={title} onClose={() => { if (locked && open) ref.current?.showModal(); else shut(); }} onCancel={(e) => { if (locked) e.preventDefault(); }}
       // a tap outside closes it, but not the second half of a double tap on the button that opened it: "+ Add a bet" tapped twice opened and shut at once (Dec 31)
       onClick={(e) => e.target === e.currentTarget && e.timeStamp - openedAt.current > 500 && onClose()}
       className="m-auto max-h-[90dvh] w-[min(560px,calc(100vw-24px))] overflow-y-auto rounded-card border border-border bg-surface p-0 text-text backdrop:bg-black/60"

@@ -39,6 +39,10 @@ test("the delete window can't be shut while deleting, shows a failure, and forge
   const keep = page.getByRole("button", { name: "Keep my account" });
   await expect(keep).toBeDisabled();
   await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");   // the browser lets a second one through: the window comes straight back
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  expect(await page.evaluate(() => document.querySelector("dialog")!.matches(":modal"))).toBe(true);
   await page.getByRole("button", { name: "Close" }).click();
   await page.mouse.click(5, 5);   // outside the window
   await expect(going).toBeVisible();
