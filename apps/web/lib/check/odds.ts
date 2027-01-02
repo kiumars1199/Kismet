@@ -54,6 +54,8 @@ export function polyTeamRows<R extends { market: StoreMarket; side: Side }>(p: P
   return rows.flatMap((r) => {
     const n = sides.get(r.market.id);
     if (n === undefined || seen.has(r.market.id)) return [];
+    const ask = r.market.sides[n]!.ask ?? 0;
+    if (p.chance && (ask < p.chance[0] || ask > p.chance[1])) return [];   // "big favorites" listed a 55% one (Jan 2)
     seen.add(r.market.id);
     return [{ ...r, side: r.market.sides[n]! }];
   });

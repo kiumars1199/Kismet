@@ -109,10 +109,19 @@ const CITIES: Record<string, Record<string, string>> = {
   },
 };
 const CITY_OF = Object.fromEntries(Object.entries(CITIES).map(([league, teams]) => [league, new RegExp(`\\b(?:${Object.keys(teams).join("|")})\\b`, "gi")]));
-/** Those cities, for a Polymarket bet of that league. */
+/** A team's letters on a scoreboard: "kc -3.5", "gb packers" and "tb" found none of Polymarket's bets, and "phi ml" began with a tennis player called Philipp (Jan 2).
+ *  Left out: letters that are a word, or most often mean something else ("car", "min", "no", "la"). */
+const WORDS = new Set("CAR SEA VAN TEN PIT WAS MIN IND NO LA COL MIL POR AZ ATH".split(" "));
+const TWO_WORDS = /^(?:trail blazers|blue jackets|red wings|maple leafs|golden knights|red sox|white sox|blue jays)$/;
+const CODES: Record<string, Record<string, string>> = Object.fromEntries(Object.entries(TEAMS).map(([league, teams]) => [league.toLowerCase(),
+  Object.fromEntries(Object.entries(teams).filter(([code]) => !WORDS.has(code)).map(([code, names]) => [TWO_WORDS.test(names) ? names : names.split(" ")[0]!, code.toLowerCase()]))]));
+const CODE_WORDS = new Set(Object.values(CODES).flatMap((t) => Object.values(t)));
+const CODE_OF = Object.fromEntries(Object.entries(CODES).map(([league, teams]) => [league, new RegExp(`\\b(?:${Object.keys(teams).join("|")})\\b`, "gi")]));
+/** Those cities and letters, for a Polymarket bet of that league. */
 export function teamCities(niche: string, text: string): string[] {
-  const is = CITY_OF[niche], teams = is && text.match(is);
-  return teams ? [...new Set(teams.map((t) => CITIES[niche]![t.toLowerCase()]!))] : NONE;
+  const named = (is: RegExp | undefined, of: Record<string, string> | undefined) => (is && text.match(is) ? text.match(is)!.map((t) => of![t.toLowerCase()]!) : NONE);
+  const found = [...named(CITY_OF[niche], CITIES[niche]), ...named(CODE_OF[niche], CODES[niche])];
+  return found.length ? [...new Set(found)] : NONE;
 }
 
 const WITH_CITY = Object.values(CITIES).flatMap((teams) => Object.entries(teams).flatMap(([team, cities]) => ["los angeles", "new york", ...cities.split(" ").filter((c) => c.length > 3), cities].map((c) => `${c} ${team}`)));
@@ -196,7 +205,7 @@ const PRO = new Set(["nba", "nfl", "nhl", "mlb"]);
 /** The same for a Polymarket game, told by its teams' names: "49ers" and "panthers" began a parlay with Charlotte's and Georgia State's college games, "sixers"
  *  with cricket's Sydney Sixers, and "niners" with a signing (Jan 2). */
 export const gameNicknamed = (m: { niche: string; event: string | null }, words: readonly string[]): boolean => {
-  if (!PRO.has(m.niche) || !m.event || !words.some((w) => TEAM_WORDS.has(w))) return false;
+  if (!PRO.has(m.niche) || !m.event || !words.some((w) => TEAM_WORDS.has(w) || CODE_WORDS.has(w))) return false;
   const teams = m.event.split(":")[0]!.toLowerCase().split(/ (?:vs\.?|at|@) /);
-  return teams.length === 2 && teams.some((t) => words.some((w) => t === w || t.endsWith(` ${w}`)) || shortNames(t).some((n) => words.includes(n)));
+  return teams.length === 2 && teams.some((t) => words.some((w) => t === w || t.endsWith(` ${w}`)) || shortNames(t).some((n) => words.includes(n)) || Object.entries(CODES[m.niche]!).some(([name, code]) => words.includes(code) && (t === name || t.endsWith(` ${name}`))));
 };
