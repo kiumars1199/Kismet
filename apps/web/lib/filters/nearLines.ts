@@ -1,13 +1,13 @@
 // "shai over 30" when his open lines are 24.5 and 39.5, "lakers over 300": no bet has that number, so every search said nothing was found (Jan 1).
 // The nearest lines there are, on the side typed. Polymarket's bets; Kalshi's have nearSides (lib/check/kalshi-find.ts). Asked only when the search finds nothing.
-import { polySpread, spreadAsked } from "@/lib/check/spread";
-import { totalAsked } from "@/lib/check/total";
+import { polySpread, polyTeam, spreadAsked } from "@/lib/check/spread";
+import { totalAsked, type TotalAsk } from "@/lib/check/total";
 import type { Store } from "@/lib/data/store";
 import { parse } from "@/lib/search/parse";
 import { plainLines } from "@/lib/search/typed";
 import type { Side, StoreMarket } from "@/lib/types";
 import { apply } from "./apply";
-import { sideTyped, type SideTyped } from "./sideTyped";
+import { sideTyped, TEAM_LINE, type SideTyped } from "./sideTyped";
 import { FilterState } from "./state";
 
 const LINE = /^(.*)\bO\/U (\d+(?:\.\d+)?)/, MOST = 400;
@@ -32,19 +32,29 @@ export function nearLines(store: Store, typed: string, tz?: string, ok: (m: Stor
   if (league) return league;
   const ask = totalAsked(plainLines(typed), read);
   if (!ask || ask.league || (!ask.way && ask.n < 9 && !STAT.test(ask.rest))) return undefined;   // a small number alone is part of a name: "game 7"
-  const q = ask.rest.replace(/\s+/g, " ").trim();
+  const q = ask.rest.replace(/\s+/g, " ").trim(), found = lines(store, q, ask, tz, ok);
+  // "chiefs over 45 points" is the game's total, not their own 34.5 (Jan 2). The game's title doesn't say "points"
+  const game = POINTS.test(q) && !(found && found.off <= Math.max(3, ask.n * 0.1)) ? lines(store, q.replace(POINTS, " ").replace(/\s+/g, " ").trim(), ask, tz, (m) => ok(m) && GAME_LINE.test(m.question)) : undefined;
+  return game && !(found && found.off <= game.off) ? game : found;
+}
+
+const POINTS = /\b(?:points?|pts)\b/gi;
+function lines(store: Store, q: string, ask: TotalAsk, tz: string | undefined, ok: (m: StoreMarket) => boolean): (NearLines & { off: number }) | undefined {
   const f = { ...FilterState.parse({ q, tz, view: "markets", group_by_event: false, win_prob_min: 0 }), page_size: MOST };
   // the nearest line below and above the number, for each game's total and each thing a player does
   const near = new Map<string, { market: StoreMarket; side: Side; off: number }>();
   for (const { market, side } of apply(store, f, undefined, undefined, { quick: true, sideTyped }).rows) {
     const line = LINE.exec(market.question);
     if (!line || !ok(market)) continue;
+    // one team's points: that team's, and the whole game's unless a half was typed
+    const team = TEAM_LINE.exec(market.question);
+    if (team && ((team[2] && !ask.read.periods) || !ask.typed.some((w) => polyTeam(market.niche, team[1]!).has(w)))) continue;
     const by = Number(line[2]) - ask.n, off = Math.abs(by), key = `${market.event_id} ${line[1]} ${by < 0}`, now = near.get(key);
     if (off <= Math.max(1, ask.n * FAR) && !(now && now.off <= off)) near.set(key, { market, side: ask.way ? side : market.sides[0]!, off });
   }
   if (!near.size) return undefined;
   const all = [...near.values()].sort((a, b) => a.off - b.off), exact = !all[0]!.off, rows = exact ? all.filter((r) => !r.off) : all, sides = new Map(rows.map((r) => [r.market.id, r.side]));
-  return { rows, exact, q, sideTyped: () => (m) => sides.get(m.id) ?? null };
+  return { rows, exact, q, off: all[0]!.off, sideTyped: () => (m) => sides.get(m.id) ?? null };
 }
 
 const NUMBER = /(?:^|\s)([ou])?(\d{1,3}(?:\.\d)?)(?=\s|$)/gi, TOTAL_WORD = /\b(?:over\s*\/\s*under|o\/u|over|under|total|totals|points?|pts|goals?|scored)\b/gi;

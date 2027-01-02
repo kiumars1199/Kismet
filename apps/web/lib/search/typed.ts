@@ -24,7 +24,11 @@ const margin = (q: string): string => (NO_MARGIN.test(q) ? q : q.replace(MARGIN,
   return line < 1 ? all : ` -${line}`;   // no spread is "by 1 or more": that is to win
 }));
 
-export function plainLines(q: string): string {
+/** "how many points will the chiefs score" and "chiefs to score 24 points" found nothing (Jan 2): "score" is in no such title. */
+const HOW_MANY = /^how many points (?:will|do|does|can) (?:the )?(.+?) (?:score|get|have|put up)(?= |\?|$)/i, TO_SCORE = /\s(?:(?:to|will) )?scores?(?=\s(?:(?:over|under|at least|more than|less than) )?\d{1,3}(?:\.\d)?\+?(?: or more)? (?:points|pts)\b)/i;
+
+export function plainLines(typed: string): string {
+  const q = typed.replace(HOW_MANY, "$1 points").replace(TO_SCORE, "");
   if (!/[\d½]/.test(q)) return margin(q);
   const out = margin(q.replace(HALF, (_, n?: string) => `${n?.trim() ?? "0"}.5`)).replace(COMMA_HALF, "$1$2.5").replace(SPACED_SCORE, "$1-").replace(LONG_DASH, "$1-").replace(HALF_K, (_, n: string) => String(Math.round(Number(n) * 1000)))
     .replace(O_U, (_, before: string, w: string) => `${before}${w.toLowerCase() === "o" ? "over" : "under"} `)

@@ -470,10 +470,12 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
     // Only a school's name: a game's title says "Giants", and "new york giants" would begin with season bets
     const typed = plan.parsed?.text.join(" ").toLowerCase().replace(/ st$/, " state") ?? "", together = / (?:state|tech)$/.test(typed) ? typed : "";
     const whole = (m: StoreMarket) => (together && `${m.question} | ${m.event}`.toLowerCase().includes(together) ? 1e6 : 0);
+    // "chiefs first half" began with a 10-point spread, and who wins the half was nowhere near the top (Jan 2): first, as a whole game's winner is for "chiefs"
+    const part = !!plan.parsed?.periods && !plan.parsed.marketTypes;
     // text score × (1 + 0.5 × estimated return, 0–50% scaled to 0–1) + 10% if it closes within 24 h
     const score = new Map(rows.map((r) => {
       const s = hits.get(r.market.id) ?? 0;
-      return [r.market, s * (1 + 0.5 * Math.min(1, Math.max(0, r.side.roi_pct / 50))) + (r.market.hours_to_close <= 24 ? 0.1 * s : 0) + whole(r.market)];
+      return [r.market, s * (1 + 0.5 * Math.min(1, Math.max(0, r.side.roi_pct / 50))) + (r.market.hours_to_close <= 24 ? 0.1 * s : 0) + whole(r.market) + (part && PART_WINNER.test(r.market.question) ? 5e5 : 0)];
     }));
     const by = cmp;
     cmp = (a, b) => score.get(b.market)! - score.get(a.market)! || by(a, b);

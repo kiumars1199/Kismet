@@ -90,6 +90,8 @@ export function buildSearch(markets: StoreMarket[], bySlug: Map<string, StoreMar
 }
 
 const SEARCH_SLICE = 4000;
+/** "Chiefs Team Total: O/U 23.5": points, which its title never says, so "chiefs over 24 points" found nothing (Jan 2). Hockey's and soccer's are goals, and written otherwise. */
+const TEAM_POINTS = /\bTeam Total: O\/U \d/;
 /** buildSearch, stopping every SEARCH_SLICE bets so a caller can let other requests run (lib/data/store.ts prepareSearch). */
 export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string, StoreMarket[]>): Generator<void, SearchIndex> {
   const ents = new Map<string, Entity>();
@@ -114,7 +116,7 @@ export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string,
       m.question, m.event,
       // "Points O/U 24.5" with a Yes and a No has neither word, so "shai over 24.5" found nothing (Jan 1)
       m.sides.map((s) => s.outcome).join(" ") + (/\bO\/U \d/.test(m.question) && /^yes$/i.test(m.sides[0]!.outcome) ? " Over Under" : ""),
-      [...names, ...kalshiNicknames(m.kalshi_ticker), ...leagueWords(m.kalshi_ticker), ...(m.kalshi_ticker ? collegeWords(m.kalshi_ticker, m.question, m.sides[0]?.outcome) : polySchoolWords(m)), ...shortNames(`${m.question} ${m.event}`)].join(" "),
+      [...names, ...(TEAM_POINTS.test(m.question) ? ["points"] : []), ...kalshiNicknames(m.kalshi_ticker), ...leagueWords(m.kalshi_ticker), ...(m.kalshi_ticker ? collegeWords(m.kalshi_ticker, m.question, m.sides[0]?.outcome) : polySchoolWords(m)), ...shortNames(`${m.question} ${m.event}`)].join(" "),
       [...m.tags, ...m.tags.flatMap((t) => CUPS[t] ?? []), m.niche, ...(m.kalshi_ticker ? [] : teamCities(m.niche, `${m.question} ${m.event}`)), ...[...topicsOf(m)].map((id) => (id === "weather.precipitation" ? "Precipitation" : TAXONOMY[id]?.label ?? ""))].join(" "),
     ]);
   }
