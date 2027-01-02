@@ -53,3 +53,23 @@ describe("the half-filled sign-in form, kept across a reload (lib/auth/form-draf
     expect(sessionStorage.getItem(DRAFT_KEY)).toBeNull();
   });
 });
+
+// Jan 2: "Already have an account? Log in" under Sign up opened an empty Log in: the address had to be typed again.
+describe("the address follows a tap to the other form", () => {
+  it("is carried to the other form reached inside the site, trimmed, and not to the form it was typed on", async () => {
+    const { carriedEmail, keepDraft } = await import("@/lib/auth/form-draft");
+    keepDraft({ email: " sam@example.com ", tab: "link", mode: "signup" }, 1_000);
+    expect(carriedEmail("login", true, 2_000)).toBe("sam@example.com");
+    expect(carriedEmail("signup", true, 2_000)).toBe("");
+  });
+  it("not on a fresh load of the page, not after 15 minutes, not from a broken record", async () => {
+    const { carriedEmail, keepDraft, DRAFT_KEY, DRAFT_MS } = await import("@/lib/auth/form-draft");
+    keepDraft({ email: "sam@example.com", tab: "password", mode: "signup" }, 1_000);
+    expect(carriedEmail("login", false, 2_000)).toBe("");
+    expect(carriedEmail("login", true, 1_000 + DRAFT_MS)).toBe("");
+    window.sessionStorage.setItem(DRAFT_KEY, "{not json");
+    expect(carriedEmail("login", true, 2_000)).toBe("");
+    window.sessionStorage.removeItem(DRAFT_KEY);
+    expect(carriedEmail("login", true, 2_000)).toBe("");
+  });
+});
