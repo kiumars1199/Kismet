@@ -2,13 +2,14 @@
 // model (no verdict, edge, win chance, price or return), so /m/* and /event/* stay indexable without leaking it.
 import "server-only";
 import { cleanEventLine } from "@/lib/format";
-import { getStoreFor } from "@/lib/data/store";
+import { getKalshiIndex, getStoreFor } from "@/lib/data/store";
 import { indexedEventTeaser, indexedMarketTeaser } from "@/lib/data/teasers";
 import { isKalshiId } from "@/lib/data/kalshi-detail";
 import { getKalshiBet } from "@/lib/data/kalshi-home";
 import { fullTitle } from "@/lib/card";
 import type { Market, Side } from "@/lib/types";
-import { kalshiTitle } from "@/lib/kalshiHome";
+import { kalshiTickerOf, kalshiTitle } from "@/lib/kalshiHome";
+import { kalshiDataEnabled } from "@/lib/kalshiCombo";
 import { TAXONOMY } from "@/lib/taxonomy";
 import { FREE_BETS_PHRASE } from "@/lib/entitlements";
 
@@ -68,6 +69,22 @@ export async function signupBetTitle(next: string): Promise<string | null> {
   if (isKalshiId(decoded)) return kalshiBetTitle(decoded, side).catch(() => null);
   const t = await marketTeaser(decoded).catch(() => null);
   return t ? onSide(t, side === "0" ? 0 : side === "1" ? 1 : null).title : null;
+}
+
+/** /signup?next=/m/kalshi:<ticker> for a bet Kalshi's open list does not have (Jan 2): a finished game, or a link with a character lost
+ *  in a chat. The page said "Sign up free to see this bet: its chance, its price and what it pays", and after the whole sign-up the
+ *  visitor met "This page doesn't exist". true only when the open list is loaded and the ticker is not in it; anything we cannot
+ *  tell (Kalshi data off, the list not loaded, a lookup that failed) is false, so a bet that exists is never called gone. */
+export async function signupBetGone(next: string): Promise<boolean> {
+  const id = /^\/m\/([^/?#]+)/.exec(next)?.[1];
+  if (!id) return false;
+  let decoded: string;
+  try { decoded = decodeURIComponent(id); } catch { return false; }
+  if (!isKalshiId(decoded) || !kalshiDataEnabled()) return false;
+  const ix = await getKalshiIndex().catch(() => null);
+  if (!ix || !ix.rows.length) return false;
+  const ticker = kalshiTickerOf({ id: decoded });
+  return !ix.rows.some((r) => r[0] === ticker);
 }
 
 /** A Kalshi bet ("kalshi:<ticker>") by id: its title, worded as the list and the search word it ("Colts at Texans: Houston to win").

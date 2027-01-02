@@ -41,6 +41,20 @@ describe("sign-up from a Kalshi bet: the page names the bet", () => {
     expect(SIGNUP_METADATA.description).toBe("Create a free Kismet account with Google or an email and password. See the top 3 bets in each payout range, free. No card needed.");
     expect(SIGNUP_METADATA.description.length).toBeLessThanOrEqual(155);   // longer is cut off in search results
   });
+  it("a Kalshi bet the open list doesn't have is known to be gone; one it has, or anything else, is not (Jan 2)", async () => {
+    const { signupBetGone } = await import("@/lib/teaser");
+    expect(await signupBetGone(next("kalshi:KXNOPE-1"))).toBe(true);
+    expect(await signupBetGone(next(`kalshi:${EVENT}-DE`))).toBe(true);            // a character lost in a chat
+    expect(await signupBetGone(next(`kalshi:${EVENT}-DEN`, "?side=0"))).toBe(false);
+    for (const n of ["/", "/pricing", "/m/123", "/m/%E0%A4%A", "/markets"]) expect(await signupBetGone(n), n).toBe(false);
+    const { BET_GONE_LINE } = await import("@/components/auth/AuthPage");
+    expect(BET_GONE_LINE).toBe("That bet isn't open any more, or its link is incomplete. Sign up free to see today's bets.");
+  });
+  it("when the open list isn't loaded, nothing is called gone", async () => {
+    const { signupBetGone } = await import("@/lib/teaser");
+    const kept = rows.splice(0, rows.length);
+    try { expect(await signupBetGone(next("kalshi:KXNOPE-1"))).toBe(false); } finally { rows.push(...kept); }
+  });
   it("its lead-in doesn't promise a verdict", () => {
     expect(KALSHI_BET_LEDE).toBe("Sign up free to see: ");
     expect(KALSHI_BET_LEDE).not.toMatch(/verdict/i);
