@@ -403,4 +403,9 @@ describe("an address the server turns down is said to be the address", () => {
     expect((await (await link(post("/api/auth/magic-link", { email: "ok@x.test", next: "/" }))).json()).error).toBe("Enter a valid email and tick the box");
     expect((await (await password(post("/api/auth/password", { action: "signin", email: "sam..lee@gmail.com", password: "short", accept: true, next: "/" }))).json()).error).toBe("Use at least 8 characters for the password.");
   });
+  it("a password turned down for its length says so, and not \"a valid email\" (Jan 2)", async () => {
+    const res = await password(post("/api/auth/password", { action: "signup", email: "ok@x.test", password: "p".repeat(80), accept: true, next: "/" }));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe("That password can't be used. Use 8 to 72 characters.");
+  });
 });
