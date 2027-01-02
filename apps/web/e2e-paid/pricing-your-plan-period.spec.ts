@@ -44,6 +44,11 @@ for (const [monthly, mine, other, opens] of [[true, "Monthly", "Yearly", "monthl
     await expect(button).toHaveText(`Your plan · billed ${opens}`);   // not a bare "Your plan" under a price they do not pay
     await expect(button).toHaveAttribute("href", "/account");
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    await page.setViewportSize({ width: 320, height: 568 });   // the longer label on the smallest phone (review)
+    await expect(button).toHaveText(`Your plan · billed ${opens}`);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    expect(await button.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    await page.setViewportSize({ width: 440, height: 956 });
     await mineTab.click();
     await expect(button).toHaveText("Your plan");
   });
