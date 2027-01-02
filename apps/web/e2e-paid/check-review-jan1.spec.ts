@@ -63,7 +63,9 @@ test("a price just under our chance that the fee outweighs: the sentence no long
   await expect(page.getByTestId("check-verdict")).toHaveText("OVERPRICED");
   const card = page.getByTestId("check-verdict-card");
   // it read "Priced above our chance. Our chance is 1 point above the price."
-  await expect(card).toContainText("Priced above our chance once the fee is counted. Before the fee, our chance is 1 point above the price.");
+  // under one point it carries the decimal the Gap tile shows (Jan 2: it said "1 point" beside the tile's "+0.7 pts")
+  await expect(card).toContainText("Priced above our chance once the fee is counted. Before the fee, our chance is 0.7 points above the price.");
+  await expect(page.getByTestId("chk-edge")).toContainText("0.7");   // the tile, under Details
   await expect(card).not.toContainText("Priced above our chance. Our chance is");
   // a point lower the fee no longer outweighs it, and the plain sentence is back
   await page.getByTestId("check-price").fill("88");
