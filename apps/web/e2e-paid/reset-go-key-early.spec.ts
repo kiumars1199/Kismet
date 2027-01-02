@@ -8,7 +8,7 @@ const me = async (page: Page) => (await (await page.request.get("/api/me")).json
 
 test.use({ viewport: { width: 440, height: 956 } });
 
-test("Go pressed before the scripts: nothing reloads and the password stays; once they arrive it can be saved", async ({ page }) => {
+test("Go pressed before the scripts: nothing reloads and the password stays; once they arrive it is saved, once", async ({ page }) => {
   test.setTimeout(240_000);
   const email = `reset-go-${Date.now()}@example.com`;
   await page.goto("/signup");
@@ -39,6 +39,8 @@ test("Go pressed before the scripts: nothing reloads and the password stays; onc
   await box.fill("second password 2");
   let loads = 0;
   page.on("load", () => { loads++; });
+  const saves: string[] = [];
+  page.on("request", (r) => { if (r.method() === "POST" && new URL(r.url()).pathname.startsWith("/api/auth/")) saves.push(r.url()); });
   const posts: string[] = [];
   page.on("request", (r) => { if (r.method() === "POST" && new URL(r.url()).pathname === "/reset-password") posts.push(r.url()); });
   await box.press("Enter");
@@ -46,9 +48,8 @@ test("Go pressed before the scripts: nothing reloads and the password stays; onc
   expect(posts).toEqual([]);
   await expect(box).toHaveValue("second password 2");
   release();
-  await expect(page.getByRole("button", { name: "Save new password" })).toHaveAttribute("type", "submit", { timeout: 45_000 });
-  await expect(box).toHaveValue("second password 2");
-  await box.press("Enter");
-  await expect(page.getByRole("heading", { name: "Password changed" })).toBeVisible({ timeout: 30_000 });
+  // Jan 2: that Enter is kept now, like a tap on the button: the password is saved once the scripts are here, with no second press
+  await expect(page.getByRole("heading", { name: "Password changed" })).toBeVisible({ timeout: 45_000 });
+  expect(saves).toHaveLength(1);
   expect(loads).toBeLessThanOrEqual(1);   // the held page's own load, nothing more
 });

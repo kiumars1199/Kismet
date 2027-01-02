@@ -17,7 +17,7 @@ test("the rows are introduced on screen, each ends in a chevron, and nothing mov
   const n = await rows.count();
   const found = page.getByTestId("check-found");
   // signed out is Free's one check a day: when every bet found would use it, the line says so before the tap (Jan 2)
-  await expect(found).toHaveText(n === 1 ? "1 bet found. Tap it to check it." : new RegExp(`^${n} bets found\\. (Tap one to check it|Today's free check covers one)\\.$`));
+  await expect(found).toHaveText(n === 1 ? "1 bet found. Tap it to check it." : new RegExp(`^${n} bets found\\. (Tap one to check it|Free checks one bet a day)\\.$`));
   expect((await found.boundingBox())!.height, "one line").toBeLessThanOrEqual(24);
   await expect(found).toBeVisible();
   expect((await found.boundingBox())!.y, "above the rows").toBeLessThan((await rows.first().boundingBox())!.y);

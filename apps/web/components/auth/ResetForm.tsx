@@ -126,7 +126,7 @@ export function ResetForm({ email }: { email?: string | null } = {}) {
           {show ? "Hide" : "Show"}
         </button>
       </div>
-      <button type={ready ? "submit" : "button"} onClick={() => { if (!ready) wanted.current = true; }} className={`${btnPrimary} min-h-12 text-[15px]`} disabled={state === "busy"}>
+      <button type={ready ? "submit" : "button"} data-enter={ready ? undefined : ""} /* Enter in the box before the code presses this button (lib/earlyTaps.ts), so it is kept like a tap (Jan 2) */ onClick={() => { if (!ready) wanted.current = true; }} className={`${btnPrimary} min-h-12 text-[15px]`} disabled={state === "busy"}>
         {state === "busy" ? "Saving…" : "Save new password"}
       </button>
     </form>
