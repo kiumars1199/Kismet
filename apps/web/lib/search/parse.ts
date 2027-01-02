@@ -380,6 +380,19 @@ export const MONEY_WAY = /\b(?:over|above|under|below|past)\s+(?=\$|\d[\d,.]*k\b
 const said = (p: ParsedQuery, words: string, topic?: string) => (p.text.push(...words.split(" ")), topic && addTopic(p, topic), { kind: "text" as const, label: title(words) });
 const addType = (p: ParsedQuery, t: MarketType) => { p.marketTypes = [...new Set([...(p.marketTypes ?? []), t])]; };
 const SAID: Rule[] = [
+  // Jan 2: a sport by its other names. Today answered "us football" with gas prices, "pro hockey" with basketball and "national football league" with college football; "men's tennis" found nothing
+  [re("(?:american|u\\.?s\\.?a?|gridiron) football"), (_, p) => (addTopic(p, "sports.cfb"), { ...addTopic(p, "sports.nfl"), label: "Football" })],
+  [re("national football league"), (_, p) => addTopic(p, "sports.nfl")],
+  [re("(?:ice|pro|professional|men['’]?s) hockey|national hockey league"), (_, p) => addTopic(p, "sports.nhl")],
+  [re("national basketball association"), (_, p) => addTopic(p, "sports.nba")],
+  [re("(?:men['’]?s tennis|tennis men['’]?s?)"), (_, p) => addTopic(p, "sports.tennis.atp")],
+  [re("(?:women['’]?s tennis|tennis women['’]?s?)"), (_, p) => addTopic(p, "sports.tennis.wta")],
+  [re("men['’]?s (?:college|ncaa) basketball"), (_, p) => addTopic(p, "sports.ncaab")],
+  [/^men['’]?s(?=\s+(?:basketball|soccer|football|golf)(?:\s|$|[,;?!.]))/i, () => null],
+  [re("(?:english football|engl(?:and|ish) premier league|premier league england)"), (_, p) => addTopic(p, "sports.soccer.premier-league")],
+  [re("ital(?:y|ian) serie a"), (_, p) => said(p, "serie a")],
+  [re("(?:american|u\\.?s\\.?a?) soccer"), (_, p) => said(p, "mls")],
+  [re("european (?:soccer|football)"), (_, p) => addTopic(p, "sports.soccer")],
   [re(String.raw`(?:interest )?rate (cut|hike)s?|(?:interest )?rates? (?:(?:be|get|getting|go|going) )(cut|lower(?:ed)?|down|hiked|raised|higher|up)|(cut|lower|raise|hike)s? (?:interest )?rates?`), (m, p) =>
     said(p, /cut|lower|down/i.test(m[1] ?? m[2] ?? m[3]!) ? "cut" : "hike", p.text.length ? undefined : "finance.fed")],   // "ecb rate cut" is not the Fed's
   [re("(?:(?:interest|intrest|interst|intrests) rates?|(?:fed|fomc|federal reserve) (?:meeting|decision|rates?))(?! (?:cut|hike))"), (_, p) => addTopic(p, "finance.fed")],
