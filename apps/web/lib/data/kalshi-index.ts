@@ -156,6 +156,9 @@ function wholeFirst(ix: KalshiIndex, hits: number[], words: readonly string[]): 
   return [...first, ...hits.filter((i) => !in1.has(i))];
 }
 
+/** "over under", "nba o/u": a game's total. Looked for as words, "o" and "u" began something in most titles (the Super Bowl led "nba o/u"), and "over" is in the
+ *  title of every "Above 3.3%" too (Jan 2). With a number after it ("over under 220") it is that line: totalHits. Not "ou": Oklahoma. */
+const OVER_UNDER = /(^|\s)(?:o\/us?|overs?(?:\/| ?- ?| (?:and |or )?)unders?)(?=\s|$)(?!\s*\d)/gi;
 const ALIAS = new RegExp(`\\b(${Object.keys(TEXT_ALIASES).sort((a, b) => b.length - a.length).join("|")})\\b`, "g");
 
 /** American odds: "+200", "-150". */
@@ -268,7 +271,7 @@ function topicCounts(ix: KalshiIndex, hits: readonly number[]): TopicCounts {
  *  first: the most traded came first, so it led with New England's, and "jets -7" with who wins (Dec 27). */
 function hitsOf(ix: KalshiIndex, query: KalshiQuery, now: number): number[] {
   if (query.q) query = { ...query, q: plainLines(leagueTitle(query.q)) };
-  const hits = wordHits(ix, query, now);
+  const hits = wordHits(ix, query.q ? { ...query, q: query.q.replace(OVER_UNDER, "$1totals") } : query, now);
   let lead = query.q ? spreadHits(ix, query, query.q, now) : [];
   if (!lead.length && query.q) lead = totalHits(ix, query, query.q, hits, now);
   if (!lead.length && query.q) lead = winnerHits(ix, query, query.q, hits, now);

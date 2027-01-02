@@ -83,6 +83,11 @@ export const RESENT = "Sent again. Open the newest email.";
 /** Under the email field, once, when the address looks like a slip (lib/auth/email-typo.ts). */
 export const TYPO_ASK = "Did you mean:";
 export const TYPO_KEEP = "Tap it to fix. If yours is right, press the button again.";
+/** "Forgot password?" while its email is being asked for, and how long a second tap for the same address is answered without sending again. */
+export const FORGOT_SENDING = "Sending…";
+export const FORGOT_HOLD_MS = 30_000;
+/** The answer to that second tap. Like the first, it does not say whether the address has an account. */
+export const RESET_HELD = "We already asked for that link a moment ago. If that email has an account, it is on its way: check your inbox and spam folder.";
 /** Under "Check your email": what to do when it doesn't show up. */
 export const EMAIL_HINT = "Not there after a minute? Look in your spam folder, and check the address above for a typo.";
 
@@ -131,7 +136,7 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
       if (mark !== EARLY_MARK && mark !== EARLY_FORGOT && mark !== EARLY_LINK && mark !== EARLY_SHOW && mark !== EARLY_LINK_SEND) return;
       window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
       if (mark === EARLY_SHOW) return setShow(true);
-      const kind = mark === EARLY_MARK ? (box(ids.email)?.value ? "send" : null) : mark === EARLY_FORGOT ? "forgot"
+      const kind = mark === EARLY_MARK ? (box(ids.email)?.value ? "send" : null) : mark === EARLY_FORGOT ? (mode === "login" ? "forgot" : null)   /* Sign up has no such button, and nowhere to answer */
         : mark === EARLY_LINK_SEND && box(ids.email)?.value ? "link-send" : "link";   // no email typed: the tab opens, and nothing is sent
       if (kind) setEarly((was) => ({ kind, n: (was?.n ?? 0) + 1 }));
     };
@@ -317,6 +322,10 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
 
   const [resetTo, setResetTo] = useState("");   // the address the reset link went to (the box can be edited afterwards)
   const resetInbox = inboxLink(resetTo);
+  // While the reset email is being asked for, the button that was pressed says so (Jan 1). It used to look untouched while the big
+  // button above it read "One moment…", as if a log-in were under way.
+  const [forgetting, setForgetting] = useState(false);
+  const sentReset = useRef({ to: "", at: 0 });
   async function forgot() {
     const el = document.getElementById(ids.email) as HTMLInputElement | null;
     setError("");
@@ -326,15 +335,22 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
       return;
     }
     if (heldForTypo()) return;   // "sam@gmial.com": it said a link was on its way, to an address that isn't theirs (Dec 29)
+    // Tapped again for the address a link just went to (Jan 1): each tap sent another email and used one of the five an address gets
+    // in 15 minutes, so a few impatient taps ended on "Too many reset emails". Within half a minute the answer is the one already
+    // given; nothing more is sent.
+    if (sentReset.current.to === email.trim() && Date.now() - sentReset.current.at < FORGOT_HOLD_MS) return setNote(RESET_HELD);   // other words than the first answer: the tap is seen, and heard, to have done something
     setNote("");
     setState("busy");
+    setForgetting(true);
     const res = await post("/api/auth/reset", { email: email.trim() });
+    setForgetting(false);
     setState("idle");
     // Same answer whether or not the address has an account; only a rate limit or a bad address says otherwise. And only when the
     // server answered: with no connection (or the server down) this said "we sent a reset link" and the person waited for an email
     // that was never asked for (Dec 25).
     if (!res?.ok) return setError(await errorOf(res, RESET_NOT_SENT));
     setResetTo(email.trim());
+    sentReset.current = { to: email.trim(), at: Date.now() };
     setNote(RESET_SENT);
     keepResetNext(next);   // where they were headed: the new-password page offers it instead of only Today
   }
@@ -443,14 +459,20 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
         aria-invalid={emailBad || undefined} aria-describedby={emailBad ? ids.err : undefined}
         value={email} onChange={(e) => { setEmail(e.target.value); setTypo(null); }} className={input}
       />
-      {typo && (
-        <p data-testid="email-typo" role="status" className="flex flex-wrap items-center gap-x-1.5 text-[13px] leading-snug text-soft">
-          {TYPO_ASK}
-          <button type="button" data-testid="email-typo-fix" onClick={() => { setEmail(typo); setTypo(null); }}
-            className="inline-flex min-h-11 items-center break-all text-left font-semibold text-accent-hover underline underline-offset-4">{typo}</button>
-          <span className="basis-full text-xs text-muted">{TYPO_KEEP}</span>
-        </p>
-      )}
+      {/* The question used to arrive as a new part of the page that already held its words, which a screen reader does not reliably
+          read out: "Create account" was pressed, nothing was sent, and nothing was said (Jan 1, accessibility read). The part that
+          speaks is always here, and the words come into it. Empty, it takes no room: the margin takes back the form's own gap. */}
+      <div aria-live="polite" className={typo ? undefined : "-mt-1.5 md:-mt-3"}>
+        {typo && (
+          <p data-testid="email-typo" className="flex flex-wrap items-center gap-x-1.5 text-[13px] leading-snug text-soft">
+            {TYPO_ASK}
+            {/* the button goes with the question it answers: the focus it had goes to the box it corrected */}
+            <button type="button" data-testid="email-typo-fix" onClick={() => { setEmail(typo); setTypo(null); emailBox.current?.focus(); }}
+              className="inline-flex min-h-11 items-center break-all text-left font-semibold text-accent-hover underline underline-offset-4">{typo}</button>
+            <span className="basis-full text-xs text-muted">{TYPO_KEEP}</span>
+          </p>
+        )}
+      </div>
     </>
   );
   const terms = (
@@ -586,7 +608,7 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
               {!GOOGLE && terms}
               {ready ? (
                 <button type="submit" className={`${btnPrimary} min-h-12 text-[15px]`} disabled={busy}>
-                  {busy ? "One moment…" : mode === "signup" ? "Create account" : "Log in"}
+                  {busy && !forgetting ? "One moment…" : mode === "signup" ? "Create account" : "Log in"}
                 </button>
               ) : (
                 <>
@@ -609,8 +631,8 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
               )}
               {/* only where there is a password to forget: on /signup it sat under "Create account" (Dec 23) */}
               {mode === "login" && (ready ? (
-                <button type="button" onClick={forgot} disabled={busy} className="min-h-11 w-fit text-sm text-accent-hover underline-offset-4 hover:underline">
-                  Forgot password?
+                <button type="button" onClick={forgot} disabled={busy} className="min-h-11 w-fit text-sm text-accent-hover underline-offset-4 hover:underline disabled:cursor-progress disabled:opacity-60">
+                  {forgetting ? FORGOT_SENDING : "Forgot password?"}
                 </button>
               ) : (
                 <>
@@ -622,10 +644,17 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
                   <p data-testid="early-forgot-late" className="late-note hidden text-sm text-text peer-target/forgot:block">{lateNote}</p>
                 </>
               ))}
-              {note && <p role="status" className="text-sm leading-relaxed text-soft">{note}</p>}
+              {/* What "Forgot password?" answers with. The part of the page that speaks is here before the words are (Jan 1): a message that
+                  arrived together with its own status box was not reliably read out, so the button seemed to do nothing. Empty, it takes
+                  no room (the margin takes back the form's gap). Log in only: it is the only place that has the button. */}
+              {mode === "login" && (
+                <div role="status" className={note ? undefined : "-mt-1.5 md:-mt-3"}>
+                  {note && <p data-testid="forgot-note" className="text-sm leading-relaxed text-soft">{note}</p>}
+                </div>
+              )}
               {/* the reset link is in their inbox too: the same one tap there as on "Check your email". For the address it was sent to,
                   whether or not it has an account (the note above doesn't say either). */}
-              {note === RESET_SENT && resetInbox && (
+              {(note === RESET_SENT || note === RESET_HELD) && resetInbox && (
                 <a data-testid="open-inbox" href={resetInbox.href} target="_blank" rel="noopener noreferrer" className={`${btn} min-h-11 w-fit`}>
                   {resetInbox.label}
                 </a>

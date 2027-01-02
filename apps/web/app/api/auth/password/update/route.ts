@@ -3,7 +3,7 @@
 // can't change it.
 import { z } from "zod";
 import { guard } from "@/lib/abuse";
-import { BLANK_PASSWORD, Password, blankPassword, clearResetProof, hasResetProof } from "@/lib/auth/password";
+import { BLANK_PASSWORD, Password, blankPassword, hasResetProof, markResetDone } from "@/lib/auth/password";
 import { authEnabled, getUser, sameOrigin, supabaseServer } from "@/lib/auth/server";
 import { readJson, TOO_LARGE, tooLarge } from "@/lib/body";
 
@@ -31,6 +31,7 @@ export async function POST(req: Request) {
   // own words mention "password", and nothing is weak about it.
   if ((error as { code?: string } | null)?.code === "same_password") return Response.json({ error: SAME_PASSWORD }, { status: 400 });
   if (error) return Response.json({ error: /password/i.test(error.message) ? "Choose a stronger password." : "Couldn't save it. Try again." }, { status: 400 });
-  await clearResetProof();
+  // the proof is spent: its cookie now holds only "changed", so the page can still say "Password changed" after a reload
+  await markResetDone(user.id);
   return Response.json({ ok: true });
 }

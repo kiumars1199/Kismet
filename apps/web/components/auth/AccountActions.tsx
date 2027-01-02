@@ -166,10 +166,11 @@ export function CheckoutStatus({ ends }: { ends?: string | null }) {
   return (
     <div className="flex flex-col gap-3 rounded-card border border-accent-border bg-accent-bg px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
       <p role="status" data-testid="checkout-status" className="text-sm text-accent-soft">
-        {/* before the plan shows we can't tell a trial from a payment, so neither waiting line names one */}
+        {/* before the plan shows we can't tell a trial from a payment, so neither waiting line names one. Plain words (Jan 1): it read
+            "Confirming with Stripe…", a company name the customer may not know, at the moment they want to hear it worked. */}
         {paid ? checkoutDoneText(me.status === "trialing", ends)
           : gaveUp ? CHECKOUT_UNSEEN
-          : "Confirming with Stripe…"}
+          : "Confirming your plan…"}
       </p>
       {/* The way on (Dec 24: a new customer landed here, on Account, with a line of text and no next step). Its space is held while the
           plan is confirmed, so nothing below moves when it appears. */}

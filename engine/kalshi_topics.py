@@ -82,6 +82,7 @@ def _kw(*terms):
 
 
 KEYWORDS = [
+    (_kw("rotten tomatoes score"), "culture.movies"),   # first: the film's own name can hold any word below ("Lords of War")
     (_kw("nfl", "super bowl", "touchdown"), "sports.nfl"), (_kw("nba", "basketball"), "sports.nba"),
     (_kw("nhl", "stanley cup"), "sports.nhl"), (_kw("mlb", "world series"), "sports.mlb"),
     (_kw("premier league"), "sports.soccer.premier-league"), (_kw("champions league"), "sports.soccer.ucl"),

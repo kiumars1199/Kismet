@@ -161,6 +161,21 @@ export function spreadSides(ks: Store, q: string, tz?: string): { market: StoreM
  *  points" (Dec 26). The search as typed when it has no spread in it. */
 export const withoutLine = (q: string): string => q.replace(LINE, " ").trim() || q;
 
+/** "inflation over 3", "gas under 3.30": Kalshi's are "Above 3.0%", one bet a line. Only what was asked for: the line nearest the number typed first, the
+ *  soonest to close among equals, and a line whose asked side nobody sells only when no other has one. Without this, "inflation under 3" led with "Above 3.6%" at 93x (Jan 1): nobody sold that
+ *  one's No. `rows`: what the words found. undefined = no such number typed, or no such bets among them. */
+const ABOVE = /\babove (-?)\$?([\d,]*\.?\d+)/i, LINE_ASKED = /\b(?:over|above|under|below|more than|less than) \$?(\d[\d,]*(?:\.\d+)?)/i;
+function aboveSides(rows: readonly { market: StoreMarket }[], q: string): { market: StoreMarket; side: Side }[] | undefined {
+  const n = LINE_ASKED.exec(q), no = ASKS_NO.test(q);
+  if (!n) return undefined;
+  const want = Number(n[1]!.replace(/,/g, ""));
+  const found = rows.flatMap(({ market }) => {
+    const line = ABOVE.exec(market.sides[0]!.outcome), side = market.sides[no ? 1 : 0];
+    return line && side ? [{ market, side, off: Math.abs(Number(`${line[1]}${line[2]!.replace(/,/g, "")}`) - want) }] : [];
+  });
+  return found.length ? found.filter((x) => kalshiPays(x.side.ask) !== null).sort((a, b) => a.off - b.off || a.market.closes_at - b.market.closes_at) : undefined;
+}
+
 /** The Kalshi bets these words find, on the side they ask for. Words that name no bet ("nfl today", "tonights games") list who wins each game first,
  *  the most traded ones: they came in ticker order, so first-touchdown bets on players nobody typed filled the list (Dec 26). */
 export function kalshiWordHits(ks: Store, typed: string, { tz }: { tz?: string } = {}): CheckHit[] {
@@ -175,12 +190,14 @@ export function kalshiWordHits(ks: Store, typed: string, { tz }: { tz?: string }
   // "chiefs +150" when the Chiefs cost more now: their bet is what is meant, not the Broncos at +150. The route looks for the name alone when this finds nothing
   const filter = p.pays && p.text.length ? {} : more;
   const open = (!p.text.length || !!odds) && !p.sort;
-  const f = FilterState.parse({ q, tz, view: "markets", ...ANY_CHANCE, group_by_event: false, page_size: open ? 200 : 12, ...filter, ...(open ? { sort: { key: "volume", dir: "desc" } } : {}) });
+  const f = FilterState.parse({ q, tz, view: "markets", ...ANY_CHANCE, group_by_event: false, page_size: open || LINE_ASKED.test(q) ? 200 : 12, ...filter, ...(open ? { sort: { key: "volume", dir: "desc" } } : {}) });
   const { rows } = apply(ks, f, undefined, undefined, { quick: true });
   // "arsenal chelsea underdog" offered Arsenal, the favorite, and "nfl underdogs" went on with players' yards (Dec 27)
   const teams = odds && teamsBy(rows.map((r) => r.market), odds);
   if (teams?.size) return unique(rows.flatMap((r) => (teams.has(r.market.id) ? [hit(r.market, r.market.sides[0]!)] : [])));
   if (open) rows.sort((a, b) => kalshiSearchRank(b.market) - kalshiSearchRank(a.market));
+  const above = aboveSides(rows, q);
+  if (above?.length) return unique([...asked, ...above.map((x) => hit(x.market, x.side))]);
   const hits = rows.map((r) => hit(r.market, sideAsked(r.market, r.side, q, p)));
   const twice = (h: CheckHit) => Number(/ not to win$/.test(h.question));   // "favorites tonight": the other team's own bet says the same, in better words
   const list = unique([...asked, ...hits.sort((a, b) => twice(a) - twice(b))]);

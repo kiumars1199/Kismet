@@ -98,6 +98,10 @@ export function usedStart(annual: boolean) {
 /** Under a paid card's "Start trial": the length, and that leaving is free. "New here?": the trial is once per account (checkout gives
  *  none to an account that had one), so the line promises it to nobody who already used theirs. */
 export const TRIAL_NOTE = "New here? Your first 7 days are free. Cancel anytime.";
+/** The same line under a plan's own button, where the price is known: it also says what comes after the 7 days. "Start trial" stood
+ *  over "Your first 7 days are free. Cancel anytime." and nothing beside it said what the card is charged then; the amount was only at
+ *  the top of the card, as a price, not as what happens on day 8 (walk-through, Jan 1). The bar at the bottom already said "Then …". */
+export const trialNoteThen = (then: string) => TRIAL_NOTE.replace(" are free. ", ` are free, then ${then}. `);
 /** The paid buttons read "Start trial": billing is on, and the visitor is signed out or on Free. */
 export const trialOffered = (ctx: PlanCtx) => !ctx.demo && ctx.billing && (!ctx.signedIn || ctx.tier === "free") && !(ctx.signedIn && ctx.trialed);
 
@@ -218,7 +222,7 @@ export function Plans({ ctx: initial, sticky = false, bodies }: { ctx: PlanCtx; 
               </div>
               {/* Yearly is the view the page opens on, and it never said how long the trial is: "Start trial" with no length (Dec 23).
                   Under the button on both periods, only where the button starts a trial (not demo, Coming soon, or a paying user's Switch). */}
-              {paid && trialOffered(ctx) && <p data-testid={`trial-note-${p.id}`} className="-mt-1 text-center text-xs leading-normal text-faint">{TRIAL_NOTE}</p>}
+              {paid && trialOffered(ctx) && <p data-testid={`trial-note-${p.id}`} className="-mt-1 text-center text-xs leading-normal text-faint">{trialNoteThen(annual ? `${usd(p.yearly)} a year` : `${usd(p.monthly)} a month`)}</p>}
             </section>
           );
         })}
@@ -296,6 +300,22 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, left = f
     void start(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
+  // Back from a checkout that was left: the line that says nothing was charged is under that plan's button. For Premium that is a
+  // screen and a half down, so the page opened at its top looking as if nothing had been said (walk-through, Jan 1). The plan's button
+  // and the line come into view, once; a line already on screen moves nothing.
+  const leftNote = useRef<HTMLParagraphElement>(null);
+  const leftSeen = useRef(false);
+  useEffect(() => {   // after every render: the line is there only once the plan, the period and the account are known
+    const el = leftNote.current;
+    if (!el || leftSeen.current) return;
+    leftSeen.current = true;
+    // On a slow phone the page is readable seconds before its scripts arrive. Someone already scrolling it is left where they are
+    // (review, Jan 1).
+    if (window.scrollY > 0) return;
+    const r = el.getBoundingClientRect();
+    const BARS = 170;   // the phone's tab bar and the Pricing bar lie over the bottom of the page
+    if (r.top < 80 || r.bottom > window.innerHeight - BARS) el.scrollIntoView?.({ block: "center" });   // (optional call: not every test browser has it)
+  });
   // Back from Stripe: a phone brings this page back as it was left, with the button still off (Dec 24)
   useEffect(() => {
     const back = (e: PageTransitionEvent) => { if (e.persisted) { setBusy(false); setOpening(false); mine.current = false; } };
@@ -400,9 +420,9 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, left = f
         {/* a used trial (Dec 23): the button said "Start trial" and checkout charged at once. It names the plan instead. */}
         {busy ? "Opening checkout…" : tier === "free" ? (label ?? (ctx.trialed ? `Get ${name}` : "Start trial")) : act === "checkout" ? `Get ${name}` : `Switch to ${name}`}
       </button>
-      {error && <p role="alert" className="text-xs text-warning">{error}{accountHref && <> <Link href={accountHref} data-testid={tid(`to-account-${id}`)} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">Open Account</Link></>}{loginHref && <> <Link href={loginHref} prefetch={false} data-testid={tid(`log-in-again-${id}`)} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">Log in</Link></>}</p>}
+      {error && <p role="alert" className="text-xs text-warning">{error}{/* on a line of its own: inside the sentence, its 44 px of tap height pushed the sentence's two lines far apart (walk-through, Jan 1) */}{accountHref && <>{" "}<Link href={accountHref} data-testid={tid(`to-account-${id}`)} className="flex min-h-11 w-fit items-center font-semibold underline underline-offset-4">Open Account</Link></>}{loginHref && <>{" "}<Link href={loginHref} prefetch={false} data-testid={tid(`log-in-again-${id}`)} className="flex min-h-11 w-fit items-center font-semibold underline underline-offset-4">Log in</Link></>}</p>}
       {trialUsed && !error && !busy && <p role="status" data-testid={tid(`trial-used-${id}`)} className="text-xs text-muted">{trialUsedNote(name)}</p>}
-      {left && !trialUsed && !error && !busy && <p role="status" data-testid={tid(`left-${id}`)} className="text-xs text-muted">{LEFT_NOTE}</p>}
+      {left && !trialUsed && !error && !busy && <p ref={leftNote} role="status" data-testid={tid(`left-${id}`)} className="text-xs text-muted">{LEFT_NOTE}</p>}
     </div>
   );
 }

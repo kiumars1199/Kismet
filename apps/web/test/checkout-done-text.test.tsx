@@ -34,7 +34,7 @@ describe("the line after checkout", () => {
   it("while waiting for Stripe, the line names neither a payment nor a trial", () => {
     me = { tier: "free", status: null };
     render(<CheckoutStatus />);
-    expect(screen.getByTestId("checkout-status").textContent).toBe("Confirming with Stripe…");
+    expect(screen.getByTestId("checkout-status").textContent).toBe("Confirming your plan…");
   });
   it("once the plan is active there is a way on: a button to Today (Dec 24)", () => {
     me = { tier: "pro", status: "trialing" };

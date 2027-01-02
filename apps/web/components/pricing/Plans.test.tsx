@@ -32,7 +32,11 @@ describe("Plans first paint", () => {
     render(<Plans bodies={planBodies(15)} ctx={ctx} />);
     for (const period of ["Yearly", "Monthly"]) {
       fireEvent.click(screen.getByRole("radio", { name: new RegExp(`^${period}`) }));
-      for (const id of ["pro", "premium"]) expect(screen.getByTestId(`trial-note-${id}`).textContent).toBe(TRIAL_NOTE);
+      // ... and what is charged after it, in the card's own price for that period (Jan 1)
+      for (const id of ["pro", "premium"]) {
+        const price = screen.getByTestId(`price-period-${id}`).textContent!;
+        expect(screen.getByTestId(`trial-note-${id}`).textContent).toBe(`New here? Your first 7 days are free, then ${price} a ${period === "Yearly" ? "year" : "month"}. Cancel anytime.`);
+      }
       expect(document.body.textContent!.match(/7.day/g)).toHaveLength(2);   // once per paid card, not twice on Monthly
     }
     expect(TRIAL_NOTE).toContain("7 days");

@@ -23,5 +23,6 @@ test("signed out at 440 px: the limit card says the first 7 days are free, and n
   // the plans page it leads to makes the same offer
   await card.getByRole("link", { name: "See plans" }).click();
   await expect(page).toHaveURL(/\/pricing$/);
-  await expect(page.getByText("New here? Your first 7 days are free. Cancel anytime.").first()).toBeVisible();
+  // (there it also says what comes after the 7 days, in that plan's price: Jan 1)
+  await expect(page.getByText(/^New here\? Your first 7 days are free, then \$[\d.,]+ a (year|month)\. Cancel anytime\.$/).first()).toBeVisible();
 });
