@@ -9,6 +9,8 @@ import { BetLine, KALSHI_BET_LEDE } from "@/components/auth/BetLine";
 import { LinkPending } from "@/components/shell/LinkPending";   // "Log in" / "Sign up" under the form: the other page's shape while it loads (Dec 27)
 import { signupBetTitle } from "@/lib/teaser";
 import { FREE_BETS_LINE } from "@/lib/entitlements";
+import { SITE } from "@/lib/site";
+import { usd } from "@/lib/format";
 
 const ERRORS: Record<string, string> = {
   terms: "Tick the box to confirm you're 18 or older and agree to the Terms.",
@@ -68,7 +70,16 @@ export const ENDED_LINE = "You were signed out. Log in to pick up where you left
  *  went through: the address alone doesn't prove one. */
 export const PAID_LINE = "Just finished checkout? Log in to see your plan.";
 export const trialWall = (plan: string) => `Create your account, then start your ${plan} trial.`;
-export const trialLede = (plan: string) => `Your account is free. Checkout for your ${plan} trial opens next: the first 7 days are free, and you can cancel anytime.`;
+/** `then`: what the plan costs after the trial, for the period picked on Pricing ("$11.99 a month"). Pro monthly and Pro yearly read
+ *  the same here (Jan 2): someone who meant monthly had no way to see that yearly was what checkout would open. */
+export const trialLede = (plan: string, then?: string | null) => `Your account is free. Checkout for your ${plan} trial opens next: the first 7 days are free${then ? `, then ${then},` : ","} and you can cancel anytime.`;
+/** "$11.99 a month" / "$119.99 a year" for the plan and period in a trial start's address; null for anything else. */
+export const trialThen = (next: string): string | null => {
+  const m = /^\/pricing\?start=(pro|premium)_(monthly|yearly)$/.exec(next);
+  if (!m) return null;
+  const price = SITE.prices[`${m[1]}_${m[2]}` as "pro_monthly" | "pro_yearly" | "premium_monthly" | "premium_yearly"];
+  return `${usd(price)} a ${m[2] === "yearly" ? "year" : "month"}`;
+};
 
 export async function AuthPage({ mode, searchParams }: {
   mode: keyof typeof COPY;
@@ -87,7 +98,7 @@ export async function AuthPage({ mode, searchParams }: {
   const paid = mode === "login" && next === "/account?checkout=success";
   const other = next === "/" ? c.other.href : `${c.other.href}?next=${encodeURIComponent(next)}`;
 
-  const lede = plan ? trialLede(plan) : c.lede, ledeText = "text-[15px] leading-relaxed text-muted";
+  const lede = plan ? trialLede(plan, trialThen(next)) : c.lede, ledeText = "text-[15px] leading-relaxed text-muted";
 
   return (
     <section className="mx-auto flex w-full max-w-[420px] flex-col gap-2 py-0.5 md:gap-4 md:py-6">
