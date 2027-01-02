@@ -5,6 +5,8 @@ import { kalshiWordHits } from "@/lib/check/kalshi-find";
 import { buildKalshiHomeStore } from "@/lib/data/kalshi-home";
 import { indexFromFile, searchKalshi } from "@/lib/data/kalshi-index";
 import { buildStore } from "@/lib/data/store";
+import { apply } from "@/lib/filters/apply";
+import { FilterState } from "@/lib/filters/state";
 import { leagueWords } from "@/lib/kalshiLeagues";
 
 const NOW = Date.parse("2026-12-30T14:00:00Z") / 1000, SOCCER = "sports.soccer";
@@ -18,6 +20,10 @@ const rows = [
   row("KXNBAGAME-26DEC30LALBOS-LAL", "Los Angeles L at Boston", "Los Angeles L", "sports.nba"), row("KXWNBAGAME-26DEC30LVNY-LV", "Las Vegas at New York", "Las Vegas", "sports"),
   row("KXNCAAMBGAME-26DEC30DUKUNC-DUK", "Duke at North Carolina", "Duke", "sports.ncaab"), row("KXUFCFIGHT-26DEC30TOPPIM-TOP", "Topuria vs Pimblett", "Ilia Topuria", "sports.ufc"),
   row("KXNASCARRACE-26DEC30-LAR", "Daytona 500 Winner", "Kyle Larson", "sports", null), row("KXPGATOUR-26DEC30-SCH", "The Sentry Winner", "Scottie Scheffler", "sports.golf", null),
+  row("KXATPMATCH-26DEC30SHESHE-SHE", "Shelton vs Shevchenko", "Ben Shelton", "sports.tennis.atp"), row("KXWTAMATCH-26DEC30GAUSWI-GAU", "Gauff vs Swiatek", "Coco Gauff", "sports.tennis.wta"),
+  row("KXNFLGAME-26DEC30DENKC-KC", "Denver vs Kansas City", "Kansas City", "sports.nfl"), row("KXNCAAFGAME-26DEC30GAOSU-GA", "Georgia vs Ohio St.", "Georgia", "sports.cfb"),
+  row("KXEPLGAME-26DEC30ARSIPS-ARS", "Arsenal vs Ipswich Town", "Arsenal", "sports.soccer.premier-league"),
+  row("KXNFLMVP-27-KCOUS", "NFL MVP Winner?", "Kirk Cousins", "sports.nfl", null),
   row("KXWTI-26DEC30-70", "WTI Oil above $70?", "Yes", "finance.commodities", null), row("KXHIGHNY-26DEC30-B40", "Highest temperature in NYC today?", "40° to 41°", "weather.highest-temperature", null),
 ];
 const ix = indexFromFile({ meta: { fetched_at: NOW }, rows } as never);
@@ -31,9 +37,20 @@ describe.each([["All bets", all], ["Check a bet", check]] as const)("%s", (_, fi
     ["wnba", ["WNBAGAME"]], ["cbb", ["NCAAMBGAME"]], ["college hoops", ["NCAAMBGAME"]], ["ufc fights", ["UFCFIGHT"]], ["ufc fight tonight", ["UFCFIGHT"]], ["fights", ["UFCFIGHT"]],
     ["nascar", ["NASCARRACE"]], ["pga", ["PGATOUR"]], ["nhl goals", ["NHLTOTAL"]], ["hockey goals tonight", ["NHLTOTAL"]], ["how hot will it be in nyc", ["HIGHNY"]],
   ])("'%s'", (q, want) => { expect(find(q)).toEqual(want); });
+  it.each([   // Jan 2: a sport by its other names
+    ["men's tennis", ["ATPMATCH"]], ["mens tennis today", ["ATPMATCH"]], ["women’s tennis", ["WTAMATCH"]], ["tennis", ["ATPMATCH", "WTAMATCH"]],
+    ["men's college basketball", ["NCAAMBGAME"]], ["women's basketball", ["WNBAGAME"]],
+    ["pro hockey", ["NHLGAME", "NHLTOTAL"]], ["ice hockey tonight", ["NHLGAME", "NHLTOTAL"]], ["national hockey league", ["NHLGAME", "NHLTOTAL"]],
+    ["american football", ["NCAAFGAME", "NFLGAME"]], ["us football", ["NCAAFGAME", "NFLGAME"]], ["national football league", ["NFLGAME"]],
+    ["english football", ["EPLGAME"]], ["england premier league", ["EPLGAME"]], ["italy serie a", ["SERIEAGAME"]], ["american soccer", ["MLSGAME"]],
+  ])("'%s'", (q, want) => { expect(find(q).filter((x) => x !== "NFLMVP")).toEqual(want); });
   it("'nba' is not the WNBA", () => { expect(find("nba")).toEqual(["NBAGAME"]); });
 });
 
+it.each([   // Jan 2: "us football" was gas prices here, "pro hockey" basketball
+  ["men's tennis", ["ATPMATCH"]], ["women's tennis", ["WTAMATCH"]], ["pro hockey", ["NHLGAME", "NHLTOTAL"]], ["ice hockey tonight", ["NHLGAME", "NHLTOTAL"]], ["us football", ["NCAAFGAME", "NFLGAME"]],
+  ["national football league", ["NFLGAME"]], ["men's basketball", ["NBAGAME", "NCAAMBGAME"]], ["england premier league", ["EPLGAME"]], ["italy serie a", ["SERIEAGAME"]], ["american soccer", ["MLSGAME"]],
+])("Today: '%s'", (q, want) => { expect(series(apply(ks, FilterState.parse({ q })).rows.map((r) => r.market.id)).filter((x) => x !== "NFLMVP")).toEqual(want); });
 it("'oil' starts with oil, not the Oilers, whose games still follow", () => {
   const found = searchKalshi(ix, { q: "oil", page: 1, page_size: 20 }, NOW).rows.map((r) => r.ticker.split("-")[0]);
   expect(found[0]).toBe("KXWTI");
