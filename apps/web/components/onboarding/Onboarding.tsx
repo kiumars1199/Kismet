@@ -81,6 +81,9 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
   // Skip is disabled until hydrated (a click on the server HTML did nothing) and while finishing (one save, one navigation).
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
+  const wasDone = useRef(false);
+  if (!busy) wasDone.current = !!profile.onboarded_at;
+  const again = wasDone.current;
   const started = useRef(false);
   const leaving = useRef(false);
   // The step the page was opened (or reloaded) on. Showing it is not a step change: a reload on step 2 or 3 jumped to the top and
@@ -174,6 +177,9 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
     // five more pop-ups stood between a new user and the first bet (Dec 23). Everyone can replay it from Account.
     try {
       if (skipped && (!next || next === "/")) localStorage.setItem(TOUR_KEY, "1");
+      // Finished, not skipped: a tour left armed by an earlier "Skip setup" that could not go through (no connection, so they stayed
+      // and did the steps) is called off. It ran over the list of someone who had just finished setup (Jan 2).
+      else if (!skipped) localStorage.removeItem(TOUR_KEY);
     } catch { /* storage off */ }
     rememberDone(false);   // P9: setup done in this browser, so no "Choose your topics" banner after it
     setError(null);
@@ -295,7 +301,9 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
         {step === 0 && !DEMO_MODE && (
           <form method="post" action="/api/auth/signout" data-testid="onboarding-account" className="mt-2 flex min-h-10 flex-col text-[13px] leading-5 text-faint">
             {account && <>
-              <span>New account for <span className="break-all font-medium text-soft">{account}</span>.</span>
+              {/* Jan 2: someone set up before (they opened "Choose your topics" later, or came back by a link) is not a new account:
+                  the line told a member of months that their account was new. !busy: finishing sets the date, and the words stay put. */}
+              <span data-testid="onboarding-whose">{again ? "Signed in as" : "New account for"} <span className="break-all font-medium text-soft">{account}</span>.</span>
               <span>Not your address? <button type="submit" className="-my-3.5 py-3.5 font-medium text-soft underline underline-offset-2 hover:text-text">Sign out</button></span>
             </>}
           </form>
