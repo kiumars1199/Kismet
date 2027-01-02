@@ -145,7 +145,9 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
       // The button tapped early with no email typed (Jan 2): "One moment…" showed for three seconds and then nothing did, with no word on
       // what was missing. Nothing is sent and no error is raised (this can also be a page opened with the mark): the cursor goes to the
       // email box, which is what is wanted next either way.
-      else if (mark === EARLY_MARK) box(ids.email)?.focus();
+      // Not when they are already in a box (review): someone who tapped the button and then began the password would have had the
+      // rest of it typed, in clear letters, into the email box.
+      else if (mark === EARLY_MARK && !(document.activeElement instanceof HTMLInputElement)) box(ids.email)?.focus();
     };
     take();
     setReady(true);
