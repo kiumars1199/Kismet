@@ -19,9 +19,19 @@ test("a footer that arrives in two pieces doesn't jump", async ({ page, baseURL 
   try {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.addInitScript(() => {
-      const w = window as unknown as { __cls: number };
-      w.__cls = 0;
-      new PerformanceObserver((l) => { for (const e of l.getEntries() as unknown as { value: number }[]) w.__cls += e.value; }).observe({ type: "layout-shift", buffered: true });
+      const w = window as unknown as { __cls: number; __moved: string[] };
+      w.__cls = 0; w.__moved = [];
+      type Shift = { value: number; startTime: number; sources?: { node?: Node | null; previousRect: DOMRectReadOnly; currentRect: DOMRectReadOnly }[] };
+      new PerformanceObserver((l) => {
+        for (const e of l.getEntries() as unknown as Shift[]) {
+          w.__cls += e.value;
+          // what moved, for the failure message (Jan 2: it failed on CI only, with nothing to say where)
+          w.__moved.push(`${e.value.toFixed(4)} at ${Math.round(e.startTime)} ms: ` + (e.sources ?? []).map((x) => {
+            const el = x.node instanceof Element ? x.node : x.node?.parentElement;
+            return `<${el?.tagName.toLowerCase() ?? "?"}${el?.getAttribute("data-testid") ? ` ${el.getAttribute("data-testid")}` : ""}> "${(el?.textContent ?? "").trim().slice(0, 40)}" y ${Math.round(x.previousRect.y)}→${Math.round(x.currentRect.y)} h ${Math.round(x.previousRect.height)}→${Math.round(x.currentRect.height)}`;
+          }).join("; "));
+        }
+      }).observe({ type: "layout-shift", buffered: true });
     });
     const open = page.goto(`http://127.0.0.1:${(server.address() as AddressInfo).port}/state`);
     await expect(page.getByRole("heading", { name: "Your state" })).toBeVisible();   // the first piece is drawn
@@ -29,6 +39,7 @@ test("a footer that arrives in two pieces doesn't jump", async ({ page, baseURL 
     await open;
     await expect(page.getByTestId("disclaimer")).toBeVisible();
     await page.waitForTimeout(500);
-    expect(await page.evaluate(() => (window as unknown as { __cls: number }).__cls)).toBeLessThan(0.02);
+    const moved = await page.evaluate(() => (window as unknown as { __moved: string[] }).__moved.join(" | "));
+    expect(await page.evaluate(() => (window as unknown as { __cls: number }).__cls), `what moved: ${moved || "nothing"}`).toBeLessThan(0.02);
   } finally { server.closeAllConnections(); server.close(); }
 });
