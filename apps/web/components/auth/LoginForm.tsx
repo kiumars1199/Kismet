@@ -9,7 +9,7 @@ import { btn, btnPrimary, input } from "@/components/kit";
 import { EMAIL_NO_ENDING, EMAIL_WRONG, emailProblem, suggestEmail } from "@/lib/auth/email-typo";
 import { ADDRESS_REFUSED } from "@/lib/auth/refused";
 import { firstFormSincePageLoad, recallEmailWait, rememberEmailWait } from "@/lib/auth/email-wait";
-import { keepDraft, recallDraft } from "@/lib/auth/form-draft";
+import { carriedEmail, keepDraft, recallDraft } from "@/lib/auth/form-draft";
 import { IN_APP_HOW, IN_APP_LINK, IN_APP_WAY_OUT, inAppBrowser, inAppGoogleLine } from "@/lib/auth/in-app";
 import { inboxLink } from "@/lib/auth/inbox-link";
 import { calmDestination, useSignedInElsewhere } from "@/components/auth/useSignedInElsewhere";
@@ -233,8 +233,11 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
     const w = recallEmailWait(mode, undefined, undefined, inSite);
     if (!w) {
       // the half-filled form, after a reload of the tab (lib/auth/form-draft.ts): the address, and the tab they had chosen
+      const carried = carriedEmail(mode, inSite);   // before recallDraft: it clears what it will not bring back
       const d = recallDraft(mode);
       if (d) { setEmail((v) => v || d.email); setTab(d.tab); }
+      // the address typed on the other form, come from by a tap ("Already have an account? Log in"): it had to be typed again (Jan 2)
+      else if (carried) setEmail((v) => v || carried);
       drafting.current = true;
       return;
     }
