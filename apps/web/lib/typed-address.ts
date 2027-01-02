@@ -18,3 +18,14 @@ export function lowerCased(path: string): string | null {
   if (lower === path || !/^(\/[a-z-]+){1,2}\/?$/.test(lower)) return null;
   return TYPED_PAGES.has(lower.split("/")[1]!) ? lower : null;
 }
+
+/** A link that took the end of its sentence with it (Jan 2). Chat apps and mail make a link of "…kismetodds.com/m/6674492." or
+ *  "(kismetodds.com/pricing)", full stop or bracket included, and the page said "This page doesn't exist" for a bet that is open.
+ *  The same address without the trailing . , ; : ! ? ) when it is a page's name or a bet's or event's link, else null. No id, ticker or
+ *  page name of ours ends in one of those. Only the path: a query is left as it is. */
+export function withoutSentenceEnd(path: string): string | null {
+  const cut = path.replace(/(?:[.,;:!?)]|%29)+$/i, "");
+  if (cut === path || cut.length < 2 || cut.endsWith("/")) return null;
+  const first = cut.split("/")[1]!.toLowerCase();
+  return first === "m" || first === "event" || TYPED_PAGES.has(first) ? cut : null;
+}
