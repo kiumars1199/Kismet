@@ -5,6 +5,7 @@ import { TAXONOMY } from "@/lib/taxonomy";
 import type { MarketType } from "@/lib/types";
 import { plainLines } from "./typed";
 import { BOWL_NAMES } from "./bowls";
+import { SEASON_WINS } from "./spelling";
 import { COLLEGE_TOO, CONTEXT_ALIASES, TEXT_ALIASES, TOPIC_ALIASES } from "./aliases";
 
 export const SLUG_URL = /polymarket\.com\/(?:[a-z]{2}\/)?(?:event|market)\/([^/?#\s]+)/i;
@@ -283,6 +284,8 @@ const pays = (p: ParsedQuery, r: [number, number], label: string) => ((p.pays = 
 const approxPays = (p: ParsedQuery, n: number) => pays(p, around(n), `Pays ~${xs(n)}`);
 
 const RULES: Rule[] = [
+  // Jan 2: "nba win totals" found nothing on Today: "totals" was read as the points in a game, and "celtics wins this season" as the titles' own words
+  [re(SEASON_WINS.source), (_, p) => said(p, "season wins")],
   // Dec 31: "win $100 on $20", "make $50 with $5"
   [re(String.raw`(?:to\s+)?(?:win|make|get|turn)\s+${CASH}\s+(?:on|with|from|off|for)\s+(?:a\s+)?\$${CASH.slice(3)}(?:\s+bet)?`), (m, p) => {
     const [back, stake] = [+m[1].replace(/,/g, ""), +m[2].replace(/,/g, "")];
