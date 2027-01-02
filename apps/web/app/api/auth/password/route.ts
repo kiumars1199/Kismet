@@ -33,6 +33,7 @@ const WRONG = "Wrong email or password.";
 /** The password is the part that was turned down, and not for being short (Jan 2: one too long, which a pasted one can be past the
  *  form's own limit, was answered "Enter a valid email and password.", about an email that was fine). */
 const passwordRefused = (issues: readonly { path: readonly PropertyKey[] }[]) => issues.some((i) => i.path[0] === "password");
+// Logging in, no account can have such a password: it is simply the wrong one (the length rule is for a new password).
 const PASSWORD_WRONG = `That password can't be used. Use ${PASSWORD_MIN} to ${PASSWORD_MAX} characters.`;
 
 /** The account service itself failed: it could not be reached (no status) or answered 5xx. Not the visitor's doing, so it is said so.
@@ -56,7 +57,7 @@ export async function POST(req: Request) {
   const parsed = Body.safeParse(raw);
   if (!parsed.success) {
     const short = typeof (raw as { password?: unknown })?.password === "string" && ((raw as { password: string }).password.length < 8);
-    return Response.json({ error: short ? "Use at least 8 characters for the password." : emailRefused(parsed.error.issues) ? EMAIL_WRONG : passwordRefused(parsed.error.issues) ? PASSWORD_WRONG : "Enter a valid email and password." }, { status: 400 });
+    return Response.json({ error: short ? "Use at least 8 characters for the password." : emailRefused(parsed.error.issues) ? EMAIL_WRONG : passwordRefused(parsed.error.issues) ? ((raw as { action?: unknown })?.action === "signin" ? WRONG : PASSWORD_WRONG) : "Enter a valid email and password." }, { status: 400 });
   }
   const { action, password, accept } = parsed.data;
   const email = parsed.data.email.trim().toLowerCase();
