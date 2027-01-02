@@ -2,8 +2,9 @@
 // search found nothing. Read only when the search as typed finds nothing: "Trinidad and Tobago" is one name. No data loading here.
 import { TWO_WORD_TEAMS, withoutCities } from "@/lib/kalshiTeams";
 
-// "chiefs/lakers", "chiefs with lakers", "chiefs lakers parlay" too; not the slash of "o/u" or "m/l"
-const BETWEEN = /\s*,\s*|\s+(?:and|plus|with|w\/|or|vs?\.?|&|\+|\/)\s+|(?<=[a-z]{3})\/(?=[a-z]{3})/i, PARLAY = /\b(?:same game )?(?:parlay|sgp)s?\b/gi, MOST = 3;
+// "chiefs/lakers", "chiefs with lakers", "chiefs lakers parlay" too; not the slash of "o/u" or "m/l", nor the "or" of "10 or more":
+// "lakers win by 10 or more" with no such spread open listed the points of Morez Johnson, a player of another game (Jan 2)
+const BETWEEN = /\s*,\s*|\s+(?:and|plus|with|w\/|or(?! (?:more|less|fewer|higher|lower|greater|above|below|over|under|better)\b)|vs?\.?|&|\+|\/)\s+|(?<=[a-z]{3})\/(?=[a-z]{3})/i, PARLAY = /\b(?:same game )?(?:parlay|sgp)s?\b/gi, MOST = 3;
 /** Kinds of bet, not a bet by themselves: "chiefs, over" is not two searches, and a list of every "points" bet is slow to make. */
 const KIND = /^(?:over|under|totals?|points?|pts|rebounds?|assists?|yards|yds|goals?|runs?|spreads?|ml|win(?:s|ner)?|yes|no|to|the|vs?|game|games|today|tonight|tomorrow)$/i;
 

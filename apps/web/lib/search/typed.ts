@@ -15,7 +15,7 @@ const THAN = /(^|\s)(by )?(less|fewer|more) than (?=\d{1,3}(?:\.\d)?(?:\s*$|\s+(
 // A margin in words (Jan 1): "chiefs by more than 7" and "lakers win by double digits" found nothing, and "lakers by 10" was Polymarket's 11 or more: the
 // words were looked for in its titles, which say "(-9.5)". 10 or more is -9.5 and more than 10 is -10.5, as lib/check/spread.ts reads them. Only where the number
 // ends the search or points or a part of the game follow: "by 20 january" is a date. To lose by 3, and "not by 10", are left to the words, and so is "a vs b by 8" (by whom?).
-const MARGIN = /\s(?:(?:to )?wins? |winning )?by (over |more than |at least )?(?:(\d{1,2}(?:\.\d)?)\+?(?: or more)?|double[ -]digits?|(?:a|an|one|1|two|2|three|3) (?:touchdowns?|tds?)|a field goal)(?: (?:points?|pts|goals?|runs?))?(?=\s*$|\s+(?:in |at )?(?:the )?(?:1st|first|2nd|second|3rd|third|4th|fourth|half|h1|h2|q[1-4]|1h|2h|[1-4]q)\b)/i;
+const MARGIN = /\s(?:(?:to )?wins? |winning )?by (over |more than |at least )?(?:(\d{1,2}(?:\.\d)?)\+?(?: or more)?|double[ -]digits?|(?:a|an|one|1|two|2|three|3) (?:touchdowns?|tds?)|a field goal)(?: (?:points?|pts|goals?|runs?)(?: or more)?)?(?=\s*$|\s+(?:in |at )?(?:the )?(?:1st|first|2nd|second|3rd|third|4th|fourth|half|h1|h2|q[1-4]|1h|2h|[1-4]q)\b)/i;
 /** "chiefs by a touchdown" listed who scores the first one, and "by a field goal" found nothing (Jan 2): 7 or more, and 3 or more. */
 const inWords = (all: string): number => (/field goal/i.test(all) ? 3 : /\b(?:touchdowns?|tds?)\b/i.test(all) ? 7 * (/\b(?:two|2)\b/i.test(all) ? 2 : /\b(?:three|3)\b/i.test(all) ? 3 : 1) : 10);
 const NO_MARGIN = /\b(?:not|won['’]?t|under|less|fewer|los(?:e|es|ing)|vs?|versus)\b|@|\bby\b.*\bby\b/i;

@@ -187,7 +187,7 @@ export const STOP: ReadonlySet<string> = new Set(["bet", "bets", "betting", "pre
   "any", "all", "games", "game", "match", "matches", "with", "and", "to", "of", "at", "vs", "vs.", "v", "versus", "against", "odds", "pays", "pay", "paying", "payout", "around", "about", "~",
   // how people ask (Dec 23: "will texans win", "texans to win!!" and "who wins colts texans" found nothing)
   "will", "win", "wins", "winning", "beat", "beats", "who", "is", "are", "does", "do", "can", "should", "i", "my", "in", "tonights", "tonight's", "please",
-  "scorer", "scorers", "score", "scores", "lose", "loses", "won't", "won’t", "wont", "don't", "don’t", "dont", "doesn't", "doesn’t", "doesnt", "upset", "upsets", "outright",
+  "scorer", "scorers", "score", "scores", "lose", "loses", "won't", "won’t", "wont", "don't", "don’t", "dont", "doesn't", "doesn’t", "doesnt", "aren't", "aren’t", "arent", "isn't", "isn’t", "isnt", "upset", "upsets", "outright",
   "hit", "reach", "make", "makes", "there", "be", "happen", "happening",   // "chiefs make the playoffs" (Dec 27): Kalshi writes "Playoff Qualifiers"
   "parlay", "parlays", "sgp",   // "chiefs parlay" (Dec 27): no bet's title says it
   "that", "which", "give", "gives",   // "bets that pay over 2x" (Dec 30)
