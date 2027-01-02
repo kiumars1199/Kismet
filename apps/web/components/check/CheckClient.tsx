@@ -29,7 +29,11 @@ import { paysAfterFee } from "@/lib/check/pays";
 import { kalshiMultText } from "@/lib/mult";
 import { gapPts, NOT_A_PICK } from "@/lib/betFigures";
 import { chanceLineText } from "@/lib/chance-line";
-import { LogBetButton } from "@/components/journal/LogBetButton";
+import dynamic from "next/dynamic";
+// Needed only once a bet has been checked, and it brings the saved-bets code with it: loaded when the page is idle or the first result
+// is on its way, not in the code a phone must read before the search box works (Jan 2).
+const loadLogBet = () => import("@/components/journal/LogBetButton");
+const LogBetButton = dynamic(() => loadLogBet().then((m) => m.LogBetButton), { ssr: false, loading: () => <div aria-hidden className="min-h-11 [[data-tier=free]_&]:hidden" /> });   // its place is held the way its own "not known yet" slot holds it: not at all on Free, where it shows nothing
 import type { BiggerResponse } from "@/app/api/check/bigger/route";
 // Inside the links to Pricing and Sign up (Dec 27): on a slow connection a tap showed nothing until the page had loaded. With this the
 // page's shape is up 150 ms after the tap; a page that is already there never shows it.
@@ -173,6 +177,11 @@ export function CheckClient({ limitedNow = false, limitedOut = false, noSession 
   const started = useRef("");
   const goingTo = useRef("");   // the address of the row just tapped, until its lookup ends: a second tap on it is a double tap
   useEffect(() => { if (!busy) goingTo.current = ""; }, [busy]);
+  // …fetched as soon as the page is up and idle, so it is here well before a first result can be.
+  useEffect(() => {
+    const idle = window.requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 1));
+    idle(() => { void loadLogBet().catch(() => {}); });
+  }, []);
   const lastHits = useRef<CheckSearchResponse["markets"]>([]);   // the rows a result was opened from, for Back
   const asked = useRef(0);       // the newest search or check: an answer to an older one is dropped
   const searched = useRef("");   // the words the rows on screen (or on their way) are for
