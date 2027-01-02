@@ -14,7 +14,7 @@ import { FilterState } from "@/lib/filters/state";
 import { money } from "@/lib/format";
 import { otherStakeText, otherStakeUsd } from "@/lib/onboarding/other-stake";
 import { DEMO_MODE, getRepo, isRepoReady, repoReady } from "@/lib/repo";
-import { useProfile } from "@/lib/repo/hooks";
+import { useProfile, useRepoReady } from "@/lib/repo/hooks";
 import { DEFAULT_PROFILE } from "@/lib/repo/types";
 import { navigationKind } from "@/lib/auth/email-wait";
 import { SignedOut } from "@/lib/repo/supabase";
@@ -81,6 +81,9 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
   // Skip is disabled until hydrated (a click on the server HTML did nothing) and while finishing (one save, one navigation).
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Only once the account's own profile is here: until then useProfile() is this browser's copy, where a member of months reads as new,
+  // and the line said "New account" and then changed its mind (review, Jan 2).
+  const loaded = useRepoReady();
   const wasDone = useRef(false);
   if (!busy) wasDone.current = !!profile.onboarded_at;
   const again = wasDone.current;
@@ -297,7 +300,7 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
             the address is on its way, so nothing below moves when it arrives. */}
         {step === 0 && !DEMO_MODE && (
           <form method="post" action="/api/auth/signout" data-testid="onboarding-account" className="mt-2 flex min-h-10 flex-col text-[13px] leading-5 text-faint">
-            {account && <>
+            {account && loaded && <>
               {/* Jan 2: someone set up before (they opened "Choose your topics" later, or came back by a link) is not a new account:
                   the line told a member of months that their account was new. !busy: finishing sets the date, and the words stay put. */}
               <span data-testid="onboarding-whose">{again ? "Signed in as" : "New account for"} <span className="break-all font-medium text-soft">{account}</span>.</span>
