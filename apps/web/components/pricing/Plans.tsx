@@ -149,7 +149,11 @@ export function Plans({ ctx: initial, sticky = false, bodies }: { ctx: PlanCtx; 
   // Said aloud when the period is switched (Dec 28, accessibility review): every price on the page changed and a screen reader heard
   // only "Monthly, selected". Empty until someone switches, so opening the page reads nothing extra.
   const [said, setSaid] = useState("");
+  // While a checkout is opening the period stays as it was bought (Jan 2): the plan buttons were off, but this switch was not. Tapped
+  // then, the card read "$11.99/mo … Opening checkout…" while the yearly plan was on its way: the screen and the purchase disagreed.
+  const periodLocked = useSyncExternalStore(subOpening, () => opening, () => false);
   const pickPeriod = (a: boolean) => {
+    if (opening) return;
     setAnnual(a); keepPeriod(a);
     const price = (id: "pro" | "premium") => { const t = TIERS.find((x) => x.id === id)!; return a ? `${usd(t.yearly)} a year` : `${usd(t.monthly)} a month`; };
     setSaid(`${a ? "Yearly" : "Monthly"} prices: Pro ${price("pro")}, Premium ${price("premium")}.`);
@@ -161,18 +165,19 @@ export function Plans({ ctx: initial, sticky = false, bodies }: { ctx: PlanCtx; 
   // the cards, so the last card always scrolls clear of the bar.
   return (
     <div data-period={annual ? "yearly" : "monthly"} className="flex flex-col gap-3.5">{/* data-period: the Compare plans table's prices follow it (app/pricing/page.tsx) */}
-      <div role="radiogroup" aria-label="Billing period"
+      <div role="radiogroup" aria-label="Billing period" aria-disabled={periodLocked || undefined} data-locked={periodLocked || undefined}
         /* arrow keys move between the two, as in any group of radio buttons (Dec 27: they did nothing; with two choices every arrow is "the other one").
            And, as in any such group, Tab stops once, on the chosen one (Jan 1: it stopped on both). Before the scripts are here there are
            no arrow keys, so both stay reachable. */
         onKeyDown={(e) => {
           if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
           e.preventDefault();
+          if (opening) return;   // locked: the focus stays on the period that is being bought
           const to = !annual;
           pickPeriod(to);
           e.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[to ? 1 : 0]?.focus();
         }}
-        className="grid max-w-md grid-cols-2 rounded-button border border-border bg-surface p-1 text-sm">
+        className={`grid max-w-md grid-cols-2 rounded-button border border-border bg-surface p-1 text-sm ${periodLocked ? "cursor-progress opacity-60" : ""}`}>
         {!started && <span id={EARLY_MONTHLY} hidden className="peer" />}{/* hidden: nothing to see, read out or scroll to */}
         {[false, true].map((a) => !a ? (
           <a key={String(a)} role="radio" aria-checked={!annual} tabIndex={started && annual ? -1 : 0} href={`#${EARLY_MONTHLY}`} data-testid="period-monthly"
@@ -273,6 +278,7 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, left = f
   const [accountHref, setAccountHref] = useState<string | null>(null);
   const [loginHref, setLoginHref] = useState<string | null>(null);
   const resumed = useRef(false);
+  const box = useRef<HTMLDivElement>(null);
   // Not for an account that has had its trial (Jan 1). Signed out, the button can only say "Start trial"; once they log in we know the
   // trial is used, and checkout opened by itself would be a payment today, on the strength of a tap that said "trial". They land on
   // Pricing, where the button now says "Get Pro", and the choice is theirs. The plan in the address is still taken out (below).
@@ -297,6 +303,14 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, left = f
     if (!ready || resumed.current) return;
     resumed.current = true;
     usedStart(annual);
+    // The plan that is opening comes into view (Jan 2). Sign-up had just said "Checkout for your Premium trial opens next"; back here the
+    // page sat at its top, Pro's button dimmed and not a word: "Opening checkout…", and "Couldn't start checkout" if it failed, were on
+    // Premium's card a screen and a half down. The same rule as the "nothing was charged" line below: once, and never under a finger.
+    const el = box.current;
+    if (el && !bar && window.scrollY === 0) {
+      const r = el.getBoundingClientRect();
+      if (r.top < 80 || r.bottom > window.innerHeight - 170) el.scrollIntoView?.({ block: "center" });
+    }
     void start(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
@@ -415,7 +429,7 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, left = f
     setAccountHref(res?.status === 409 && body?.account === "/account" ? "/account" : null);
   }
   return (
-    <div className="flex flex-col gap-1.5">
+    <div ref={box} className="flex flex-col gap-1.5">
       <button type="button" className={cls} disabled={busy || anyOpening} onClick={() => void start()} data-testid={tid(`checkout-${id}`)}>
         {/* a used trial (Dec 23): the button said "Start trial" and checkout charged at once. It names the plan instead. */}
         {busy ? "Opening checkout…" : tier === "free" ? (label ?? (ctx.trialed ? `Get ${name}` : "Start trial")) : act === "checkout" ? `Get ${name}` : `Switch to ${name}`}
