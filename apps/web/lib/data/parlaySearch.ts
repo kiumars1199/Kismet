@@ -27,6 +27,7 @@ import { gameId } from "./gameId";
 import { isGameMarket } from "./honestCombos";
 import { honestBetOk } from "./honest";
 import { kalshiBetTypes, kalshiSearchRank } from "@/lib/kalshiGame";
+import { anyGame, mostTraded } from "@/lib/search/anyGame";
 import { parse, removeChip } from "@/lib/search/parse";
 import { gameNicknamed, nicknamed } from "@/lib/kalshiTeams";
 import { kalshiGameKey, type ParlayBet } from "./parlayBets";
@@ -151,13 +152,13 @@ function find(store: Store, typed: string, kalshi: boolean, tz?: string): Parlay
   // a chance or a payout was typed: the likeliest first, as before
   const byLine = kalshi && !spread && !totals && !chance && !p.pays && !odds;
   const seen = new Set<string>();
-  for (const { market: m, side } of spread ?? [...(who?.bets ?? totals ?? []), ...(who?.only ? [] : asTyped(wholeFirst(gamesFirst(page.rows), p.text)).map((x) => ({ market: x.market, side: undefined })))]) {
+  for (const { market: m, side } of spread ?? [...(who?.bets ?? totals ?? []), ...(who?.only ? [] : asTyped(wholeFirst(gamesFirst(anyGame(p) ? mostTraded(page.rows, (m) => (kalshi ? kalshiGameKey(m) : gameId(m).key)) : page.rows), p.text)).map((x) => ({ market: x.market, side: undefined })))]) {
     if (seen.has(m.id) || (teams && !teams.has(m.id)) || !(kalshi ? m.category === "sports" : isGameMarket(m) || (m.category === "sports" && PART_WINNER.test(m.question))) || !honestBetOk(m, now)) continue;
     seen.add(m.id);
     if ((m.starts_at ?? Infinity) <= now || pastDated(`${m.question} ${m.event}`, now, m.closes_at)) continue;
     const game = kalshi ? kalshiGameKey(m) : gameId(m).key;
     if (games.size >= SEARCH_GAMES && !games.has(game)) continue;   // only the first games are shown
-    const n = bySide?.get(m.id), typed = bySide ? (n === undefined ? null : m.sides[n]!) : typedSide?.(m), own = kalshi || typed ? undefined : ownSide(m);
+    const n = bySide?.get(m.id), typed = bySide ? (n === undefined ? null : m.sides[n]!) : typedSide?.(m), own = kalshi || typed || anyGame(p) ? undefined : ownSide(m);
     if (typed === null) continue;   // the opposite of the bet typed
     for (const s of side ? [side] : typed ? [typed] : teams ? [m.sides[0]!] : sidesOf(m, kalshi)) {
       const pay = betQuote(m, s);

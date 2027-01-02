@@ -1,5 +1,6 @@
 // Jan 2: a Kalshi bet link for a bet that is not open (a finished game, a character lost in a chat) showed "Sign up free to see this
-// bet: its chance, its price and what it pays", and after the whole sign-up the visitor met "This page doesn't exist".
+// bet: its chance, its price and what it pays", and after the whole sign-up the visitor met "This page doesn't exist" (or, for a
+// finished game, only how it ended).
 import { expect, test } from "./fixtures";
 
 test.use({ viewport: { width: 440, height: 956 } });

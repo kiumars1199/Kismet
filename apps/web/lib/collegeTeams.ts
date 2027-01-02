@@ -42,14 +42,19 @@ const COLLEGE = new Set(["cfb", "ncaab", "cbb", "ncaaw"]);
 /** "georgia" began with West Georgia's game while Georgia had a bowl to play (Jan 1). `rows` with the college games of other schools that only share the word last;
  *  everything else keeps its order, so "washington" still has the Commanders. Typed text that is no school's name changes nothing. */
 export function otherSchoolsLast<R extends { market: { niche: string; event: string | null } }>(rows: readonly R[], typed: string): R[] {
+  const other = otherSchool(typed);
+  if (!other) return [...rows];
+  const last = rows.filter((r) => other(r.market));
+  return last.length ? [...rows.filter((r) => !last.includes(r)), ...last] : [...rows];
+}
+/** Is this college game only another school's? undefined: the text typed is no school's name. */
+export function otherSchool(typed: string): ((m: { niche: string; event: string | null }) => boolean) | undefined {
   const school = norm(typed);
-  if (!(school in SCHOOLS)) return [...rows];
-  const other = ({ market: m }: R): boolean => {
+  if (!(school in SCHOOLS)) return undefined;
+  return (m) => {
     if (!COLLEGE.has(m.niche) || !m.event) return false;
     const names = m.event.split(":")[0]!.split(/ (?:vs\.?|at|@) /i).map((n) => n.toLowerCase().trim());
     if (!names.some((n) => ` ${n}`.includes(` ${school}`))) return false;   // found by another word, a nickname say
     return !names.some((n) => n === school || (n.startsWith(school) && /^[\s-]/.test(n.slice(school.length)) && !ANOTHER.test(n.slice(school.length + 1).split(/[\s.-]/)[0]!)));
   };
-  const last = rows.filter(other);
-  return last.length ? [...rows.filter((r) => !last.includes(r)), ...last] : [...rows];
 }

@@ -15,7 +15,7 @@ import { DELETED_COOKIE, ENDED_COOKIE } from "@/lib/auth/ended-cookie";
 import { authDown, holdsSession } from "@/lib/auth/service-down";
 import { fetchThatEnds } from "@/lib/auth/fetch-ends";
 import { hasProductQuery, isTwinPath, routeFor } from "@/lib/static-routes";
-import { lowerCased, withoutSentenceEnd } from "@/lib/typed-address";
+import { lowerCased, sideWithoutSentenceEnd, withoutSentenceEnd } from "@/lib/typed-address";
 import { keep, recall, sessionKey } from "@/lib/auth/who-memo";
 
 const COOKIE_OPTIONS = { httpOnly: true, secure: secureCookies(), sameSite: "lax" as const, path: "/" };   // production: always (lib/e2e-mock.ts)
@@ -64,6 +64,12 @@ export async function middleware(req: NextRequest) {
   if (ended) {
     const to = req.nextUrl.clone();
     to.pathname = ended;
+    return NextResponse.redirect(to, 307);
+  }
+  const sided = sideWithoutSentenceEnd(path, req.nextUrl.searchParams);   // "/m/6674492?side=1.": the full stop is in the query
+  if (sided) {
+    const to = req.nextUrl.clone();
+    to.search = `?${sided.toString()}`;
     return NextResponse.redirect(to, 307);
   }
   const typed = lowerCased(path);   // "/Pricing": a phone capitalises the first letter typed (lib/typed-address.ts)
