@@ -5,7 +5,7 @@ import { canBeta } from "@/lib/beta";
 import { fullTitle } from "@/lib/card";
 import { typedSides } from "@/lib/check/named-side";
 import { polyTeamRows, TEAM_BETS, TEAM_POOL } from "@/lib/check/odds";
-import { kalshiSoon, kalshiWordHits } from "@/lib/check/kalshi-find";
+import { foundCache, kalshiSoon, kalshiWordHits } from "@/lib/check/kalshi-find";
 import { getKalshiHomeStore } from "@/lib/data/kalshi-home";
 import { z } from "zod";
 import type { SuggestResponse } from "@/lib/api";
@@ -90,6 +90,6 @@ export async function GET(req: Request): Promise<Response> {
     })].slice(0, 4);
 
     const body: SuggestResponse = { q, line: describe(p), entities, topics, markets };
-    return Response.json(body, { headers: { "Cache-Control": "private, max-age=30" } });
+    return Response.json(body, { headers: foundCache(!!ks || !canBeta(me, "kalshi")) });
   });
 }

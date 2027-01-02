@@ -428,6 +428,9 @@ const SAID: Rule[] = [
   [/^(?:same[- ]game|\d{1,2}[- ]?(?:legs?|teams?|picks?))(?=\s+parlays?(?:\s|$|[,;?!.]))/i, () => null],
   [re("(?:bets?|picks?) of the (?:day|week|night)|top (?:\\d+ )?(?:bets|picks)"), () => null],
   [re(BOWL_NAMES), (_, p) => addTopic(p, "sports.cfb")],   // the label says what is listed: college football, not that one game
+  // "most likely to win" listed coaches to be fired, at 99% (Jan 2): the teams to win, as "favorites" has them. Before a prize ("… the super bowl") only the asking is dropped
+  [re("(?:who(?:['’]?s| is| are)? )?(?:the )?(?:most likely|likeliest) (?:to win|winners?)(?= (?:today|tonight|tomorrow|this week|this weekend|now|right now|on (?:sun|mon|tues|wednes|thurs|fri|satur)day)|\\s*[?!.]*$)"), (_, p) => ((p.side = "favorite"), { kind: "side" as const, label: "Favorites" })],
+  [/^(?:who(?:['’]?s| is) )?(?:the )?(?:most likely|likeliest) to (?=win )/i, () => null],
   // "nfl upsets", "upset picks": the underdogs (Dec 30: All bets found none, Today listed every bet). "Bills upset Chiefs" is who wins
   [re("upsets|upset (?:picks?|bets?|alerts?|specials?|watch)"), (_, p) => ((p.side = "underdog"), { kind: "side" as const, label: "Underdogs" })],
   // Dec 31: "nba overs", "player points", "lakers win it all" and "will btc go up" found nothing
@@ -769,7 +772,9 @@ export function relax(p: ParsedQuery, step: RelaxStep): ParsedQuery | null {
       return { ...p, pays: w, chips: p.chips.map((c) => (c.kind === "pays" ? { ...c, label } : c)) };
     }
     case "time":
-      return !p.closes ? null : { ...p, closes: undefined, chips: drop(["time"]) };
+      if (!p.closes) return null;
+      // "thursday night football" is one piece, "NFL, Thursday": without the day it is still the NFL, and the notice said "every match" (Jan 2)
+      return { ...p, closes: undefined, chips: [...(p.chips.some((c) => c.kind === "time" && /^NFL, /.test(c.label)) && !p.chips.some((c) => c.label === "NFL") ? [{ kind: "topic" as const, label: "NFL", raw: "" }] : []), ...drop(["time"])] };
     case "text":
       if (!p.text.length) return null;
       // "jobs january" with no such bet: the jobs bets there are, not bitcoin's and the Fed's in January (Dec 30)
@@ -783,4 +788,4 @@ export function relax(p: ParsedQuery, step: RelaxStep): ParsedQuery | null {
 
 /** Banner: "No bets match all of Barcelona · Pays ~3x · Return 10%+ right now. Showing Barcelona · Pays 2–4x instead, best first." */
 export const relaxedNote = (orig: ParsedQuery, shown: ParsedQuery) =>
-  `No bets match all of ${describe(orig)} right now. Showing ${describe(shown) || "every match"} instead, best first.`;
+  `No bets match all of ${describe(orig).replace("NFL · NFL, ", "NFL, ")} right now. Showing ${describe(shown) || "every match"} instead, best first.`;
