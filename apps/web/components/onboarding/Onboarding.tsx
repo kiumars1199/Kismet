@@ -399,7 +399,10 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
         className="sticky bottom-0 z-10 -mx-4 flex items-center justify-between gap-3 border-t border-border bg-background px-4 pb-[calc(1rem+53px+max(env(safe-area-inset-bottom),14px))] pt-4 md:mx-0 md:px-0 lg:pb-4">
         {step > 0
           ? <button type="button" onClick={() => goTo(step - 1)} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-button px-4 text-sm text-muted hover:text-text">Back</button>
-          : <span />}
+          // Before the page's code is running every control here is dimmed and takes no tap: on a slow phone that is three seconds of a
+          // page that looks ready and answers nothing, without a word (Jan 2). The words come only if it lasts (globals.css: setup-wait),
+          // in the empty place beside the button, so a fast phone never sees them and nothing moves.
+          : !ready ? <span data-testid="setup-wait" className="setup-wait text-sm text-muted">One moment…</span> : <span />}
         {/* not ready until hydration, like the topic tiles and "Skip setup" (a tap on the server HTML is dropped): dimmed and cursor-wait */}
         <button type="button" onClick={() => (step < 2 ? nextStep() : finish(false))} disabled={!ready || busy || settling}
           className={`rounded-button bg-accent px-5 py-3 text-sm font-semibold text-on-accent enabled:hover:bg-accent-hover ${!ready || busy ? "cursor-wait opacity-60" : ""}`}>
