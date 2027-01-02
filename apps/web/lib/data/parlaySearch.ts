@@ -126,14 +126,17 @@ function find(store: Store, typed: string, kalshi: boolean, tz?: string): Parlay
   // "will the colts win", "colts lose": that team's bet first (it was the likelier team's); "taylor over 80": the over first (Dec 26)
   const who = kalshi && !line ? winSides(store, q, tz) : undefined, totals = kalshi && !line && !who ? totalSides(store, q, tz) : undefined, named = new Set((who?.bets ?? totals)?.map((b) => b.market.id)), way = kalshi ? askedIndex(q) : undefined;
   // "blazers wizards over 224.5": no such bet, so the nearest totals
-  const spread = line ?? (who || page.rows.length ? undefined : kalshi ? nearSides(store, q, tz) : nearLines(store, q, tz)?.rows);
+  // and for "lakers over 220" when 220.5 is open at no real price: the nearest that can be bought (Jan 2: it found nothing)
+  const spread = line ?? (kalshi ? (who || page.rows.length ? undefined : nearSides(store, q, tz)) : page.rows.some((x) => honestBetOk(x.market, now)) ? undefined : nearLines(store, q, tz, (m) => honestBetOk(m, now))?.rows);
   const teams = odds && teamsBy(page.rows.map((x) => x.market), odds);
   // Polymarket's bets (Dec 31): "ravens -3.5" listed "Bengals to win, or lose by 3 or less" and "lakers lose" the Lakers to win. The side typed, as on All bets;
   // with only a team typed, that team's side of each bet before the other
   const read = (x: string) => parse(x, { cities: store.search.cities, tz });
   // "ohio state" began with Ohio's game against North Dakota State: the words together before the words apart (Jan 1)
   const asRead = p.text.join(" ").replace(/ st$/, " state");
-  const asTyped = <T extends { market: StoreMarket }>(rows: readonly T[]) => (kalshi ? rows : otherSchoolsLast(phraseFirst(rows, asRead, ({ market: m }) => `${m.question} | ${m.event} | ${fullTeams(m)}`), asRead));
+  // and only those for a State or a Tech: Ohio State's games had no real price yet, so the list was Ohio's, another school's (Jan 2)
+  const titled = ({ market: m }: { market: StoreMarket }) => `${m.question} | ${m.event} | ${fullTeams(m)}`, own = / (?:state|tech)$/.test(asRead) && page.rows.some((x) => titled(x).toLowerCase().includes(asRead));
+  const asTyped = <T extends { market: StoreMarket }>(rows: readonly T[]) => (kalshi ? rows : own ? rows.filter((x) => titled(x).toLowerCase().includes(asRead)) : otherSchoolsLast(phraseFirst(rows, asRead, titled), asRead));
   const typedSide = kalshi ? undefined : sideTyped(q, p.text.join(" "), page.rows.map((x) => x.market), read, (m) => honestBetOk(m, now));
   const bySide = kalshi || !asks.odds ? undefined : polySidesBy(page.rows.map((x) => x.market), asks.odds);
   // soccer has a bet for each team: "arsenal" began with "Ipswich Town to win or draw"

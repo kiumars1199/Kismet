@@ -11,7 +11,8 @@ const KIND = /^(?:over|under|totals?|points?|pts|rebounds?|assists?|yards|yds|go
 const BOTH = /\s(?:and|plus|with|w\/|vs?\.?|&|\+)\s/i;
 
 /** Two-word names typed with nothing between the teams: "ohio state georgia" was read as Ohio, State and Georgia, so it listed Ohio's and Sacramento State's games (Jan 2). */
-const LAST = "state|st|tech|city|united", FIRST = "north|south|east|west|central|new|san|los|las|golden|green|notre|tampa|oklahoma city|kansas city|salt lake", CLUBS = ["lamar jackson" /* one player, not Lamar's game and Jackson State's (Jan 2) */, "real madrid", "atletico madrid", "paris saint germain", "inter milan", "ac milan", "aston villa", "crystal palace", "west ham", "nottingham forest", "bayern munich", "borussia dortmund"],
+const LAST = "state|st|tech|city|united", FIRST = "north|south|east|west|central|new|san|los|las|golden|green|notre|tampa|oklahoma city|kansas city|salt lake", CLUBS = ["lamar jackson" /* one player, not Lamar's game and Jackson State's (Jan 2) */, "real madrid", "atletico madrid", "paris saint germain", "inter milan", "ac milan", "aston villa", "crystal palace", "west ham", "nottingham forest", "bayern munich", "borussia dortmund",
+    "red raiders", "red wolves", "red storm", "blue devils", "blue demons", "crimson tide", "tar heels", "fighting irish", "fighting illini", "horned frogs", "sun devils", "yellow jackets", "demon deacons", "scarlet knights", "nittany lions", "green wave", "mean green"],
   // hockey, whose titles write the city too: it stays, and counts as one team
   HOCKEY = ["anaheim ducks", "boston bruins", "buffalo sabres", "calgary flames", "carolina hurricanes", "chicago blackhawks", "colorado avalanche", "(?:columbus )?blue jackets", "dallas stars", "(?:detroit )?red wings",
     "edmonton oilers", "florida panthers", "los angeles kings", "minnesota wild", "montreal canadiens", "nashville predators", "new jersey devils", "new york islanders", "new york rangers", "ottawa senators",

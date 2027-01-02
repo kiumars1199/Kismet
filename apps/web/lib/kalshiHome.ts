@@ -99,6 +99,8 @@ export function kalshiTitle(question: string, outcome: string): string {
   // A player's numbers: "Nikola Jokic points" + "Over 28.5" -> "Nikola Jokic: 29 or more points"
   const stat = /^(.+?) (points|rebounds|assists|goals|shots|saves|strikeouts|hits|runs|yards|touchdowns|receptions|aces|games|sets)$/i.exec(q);
   if (stat && ou) return `${stat[1]}: ${overUnder(ou, (ou[3] ?? stat[2]!).toLowerCase(), neg)}`;
+  const wins = seasonWins(q, o);   // Jan 2: "Pro Basketball: Boston Total Wins: 55+ wins"
+  if (wins) return `${wins.team} to win ${neg ? `fewer than ${wins.n}` : `${wins.n} or more`} games in the regular season`;
   // A spread: "Packers at Lions spread" + "Detroit -3.5" -> "Detroit to win by 4 or more"
   const sp = /^(.+?):? spread$/i.exec(q), line = /^(.+?) ([+-])(\d+(?:\.\d+)?)$/.exec(o);
   if (sp && line) {
@@ -200,6 +202,8 @@ export const kalshiAbout = (question: string, outcome: string): string => (names
  *  the game ("Wyoming not to win by 8 or more points", never "Not Wyoming wins by over 7.5 points"). */
 export function kalshiSideText(question: string, outcome: string): string {
   const q = plainCpi(question.replace(/\s+/g, " ").trim()), t = kalshiTitle(question, outcome);
+  const wins = seasonWins(q, outcome.replace(/^not /i, ""));
+  if (wins) return /^not /i.test(outcome) ? `Fewer than ${wins.n} wins` : `${wins.n} or more wins`;
   if (/^(yes|no)$/i.test(outcome.trim())) return outcome;
   if (!q.endsWith("?") && t.startsWith(`${q}? `)) return t.slice(q.length + 2);   // the answer said the question again: "Yes" / "No"
   if (q.endsWith("?") && t.startsWith(`${numberName(q)}: `)) return t.slice(numberName(q).length + 2);
@@ -208,6 +212,12 @@ export function kalshiSideText(question: string, outcome: string): string {
   const said = end && !/ to win$/.test(end) ? end : null;
   const rest = said ?? (q.endsWith("?") ? (t.startsWith(q) ? t.slice(q.length + 1) : outcome) : / advances$|^(?:not )?(?:above|below) \S| or (?:above|below|higher|lower)$|^(?:not )?[\d,]+\+ \D|^(?:not )?(?:over|under) \d/i.test(outcome) || q.includes(": ") ? t.replace(/^[^:]*: /, "") : outcome);
   return rest.charAt(0).toUpperCase() + rest.slice(1);
+}
+
+/** A team's wins in a season: "Pro Football: Kansas City Total Wins" + "11+ wins". */
+function seasonWins(q: string, o: string): { team: string; n: string } | undefined {
+  const team = /^([^:]+: [^:]+?) total wins$/i.exec(q)?.[1], n = /^(\d+)\+ wins$/i.exec(o.trim())?.[1];
+  return team && n ? { team, n } : undefined;
 }
 
 /** The answer is the question said again: four words or more, starting alike, every one of them in the question in the same order. A question that
