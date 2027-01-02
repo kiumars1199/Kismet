@@ -8,7 +8,7 @@ import { collegeWords } from "@/lib/collegeTeams";
 import { leagueWords } from "@/lib/kalshiLeagues";
 import { gameCode, kalshiGameKey, kalshiSearchRank } from "@/lib/kalshiGame";
 import { KALSHI_ID_PREFIX } from "@/lib/kalshiId";
-import { kalshiNicknames, nicknamed, shortNames, teamCities } from "@/lib/kalshiTeams";
+import { gameNicknamed, kalshiNicknames, nicknamed, shortNames, teamCities } from "@/lib/kalshiTeams";
 import type { StoreMarket } from "@/lib/types";
 import { isNamedAnswer, likeliestFirst, questionOf } from "./favoritesFirst";
 import { SLUG_URL } from "./parse";
@@ -180,6 +180,12 @@ export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string,
       if (whole?.size && res.some((r) => !whole.has(r.doc))) {
         const past = placed.reduce((top, [, s]) => Math.max(top, s), 0);
         placed.forEach((p, i) => { if (whole.has(res[i]!.doc)) p[1] += past; });
+      }
+      // a Polymarket team's nickname alone: "niners" began with a signing and "sixers" with cricket's Sydney Sixers, not that team's game (Jan 2)
+      const teams = words.length === 1 ? res.map(({ doc }) => !markets[doc]!.kalshi_ticker && gameNicknamed(markets[doc]!, words)) : [];
+      if (teams.includes(true) && teams.includes(false)) {
+        const past = placed.reduce((top, [, s]) => Math.max(top, s), 0);
+        placed.forEach((p, i) => { if (teams[i]) p[1] += past; });
       }
       return new Map(placed);
     },
