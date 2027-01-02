@@ -142,6 +142,10 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
       const kind = mark === EARLY_MARK ? (box(ids.email)?.value ? "send" : null) : mark === EARLY_FORGOT ? (mode === "login" ? "forgot" : null)   /* Sign up has no such button, and nowhere to answer */
         : mark === EARLY_LINK_SEND && box(ids.email)?.value ? "link-send" : "link";   // no email typed: the tab opens, and nothing is sent
       if (kind) setEarly((was) => ({ kind, n: (was?.n ?? 0) + 1 }));
+      // The button tapped early with no email typed (Jan 2): "One moment…" showed for three seconds and then nothing did, with no word on
+      // what was missing. Nothing is sent and no error is raised (this can also be a page opened with the mark): the cursor goes to the
+      // email box, which is what is wanted next either way.
+      else if (mark === EARLY_MARK) box(ids.email)?.focus();
     };
     take();
     setReady(true);
@@ -493,7 +497,7 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
     <div className="flex flex-col gap-0.5 md:gap-1.5">
       <label htmlFor={ids.terms} className="flex cursor-pointer items-start gap-3 rounded-input border border-border bg-surface p-2 [@media(max-height:700px)]:py-1.5 text-[13px] md:p-4 md:text-sm leading-snug md:leading-relaxed text-soft has-[:focus-visible]:border-accent-border">
         <input
-          id={ids.terms} type="checkbox" checked={accept} required={!tickOptional} aria-invalid={termsError && !accept}
+          id={ids.terms} type="checkbox" checked={accept} required={!tickOptional || (GOOGLE && !ready)} aria-invalid={termsError && !accept}
           /* With Google on, the box belongs to Google's form: the browser itself sends the tick with it. (A hidden field carried it, and a
              button tapped before the scripts were ready sent that field empty: "tick the box" to someone who had ticked it. Dec 25.) */
           {...(GOOGLE ? { name: "accept", form: `${ids.terms}-google` } : {})}
@@ -546,7 +550,9 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
           </p>
         </div>
       ) : (
-      <form id={`${ids.terms}-google`} method="post" action="/api/auth/google" onSubmit={needTerms} noValidate>{/* noValidate: our own "Tick this box" line, as before */}
+      <form id={`${ids.terms}-google`} method="post" action="/api/auth/google" onSubmit={needTerms} noValidate={ready}>{/* noValidate: our own "Tick this box" line, as before. Until the code is running
+          the browser does the asking itself (Jan 2): Google tapped unticked in that time sent the form, and the page came back with
+          "Tick the box…" and the email just typed gone. The box is this form's, and required for that time, so nothing is sent. */}
         <input type="hidden" name="next" value={next} />
         <input type="hidden" name="from" value={mode} />
         <button type="submit" className={`${btn} w-full min-h-11 text-[15px] md:min-h-12`}>
@@ -634,12 +640,12 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
                   <span id={EARLY_LINK_SEND} hidden className="peer/ls" />
                   {/* "#email-link" in the styles below is EARLY_LINK, written out because the styles are read from this file as text:
                       once that tab is tapped, the button is the tab's own, by name and by what it will do (EARLY_LINK_SEND) */}
-                  <a role="button" href={`#${EARLY_MARK}`} data-testid="early-send" className={`${btnPrimary} min-h-12 text-[15px] peer-target:opacity-70 [html:has(#email-link:target)_&]:hidden [html:has(#email-link-sending:target)_&]:hidden`}>
+                  <a role="button" href={`#${EARLY_MARK}`} data-enter="" data-testid="early-send" className={`${btnPrimary} min-h-12 text-[15px] peer-target:opacity-70 [html:has(#email-link:target)_&]:hidden [html:has(#email-link-sending:target)_&]:hidden`}>
                     {mode === "signup" ? "Create account" : "Log in"}
                   </a>
                   {/* Hidden until that tab is tapped, by a rule stronger than the button's own "flex" (Dec 28): a plain "hidden" lost to it, so
                       both buttons showed until the page's code arrived, and then everything below jumped up 54 px. */}
-                  <a role="button" href={`#${EARLY_LINK_SEND}`} data-testid="early-send-link" className={`${btnPrimary} min-h-12 text-[15px] peer-target/ls:opacity-70 [html:not(:has(#email-link:target)):not(:has(#email-link-sending:target))_&]:hidden`}>
+                  <a role="button" href={`#${EARLY_LINK_SEND}`} data-enter="" data-testid="early-send-link" className={`${btnPrimary} min-h-12 text-[15px] peer-target/ls:opacity-70 [html:not(:has(#email-link:target)):not(:has(#email-link-sending:target))_&]:hidden`}>
                     Email me a sign-in link
                   </a>
                   <p data-testid="early-send-wait" className="hidden text-sm text-soft peer-target:block peer-target/ls:block">One moment…</p>
@@ -696,7 +702,7 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
                 <>
                   <button type="submit" disabled hidden />
                   <span id={EARLY_LINK_SEND} hidden className="peer/ls" />
-                  <a role="button" href={`#${EARLY_LINK_SEND}`} data-testid="early-send-link" className={`${btnPrimary} mt-1.5 min-h-12 text-[15px] peer-target/ls:opacity-70 md:mt-0`}>
+                  <a role="button" href={`#${EARLY_LINK_SEND}`} data-enter="" data-testid="early-send-link" className={`${btnPrimary} mt-1.5 min-h-12 text-[15px] peer-target/ls:opacity-70 md:mt-0`}>
                     Email me a sign-in link
                   </a>
                   <p data-testid="early-send-wait" className="hidden text-sm text-soft peer-target/ls:block">One moment…</p>

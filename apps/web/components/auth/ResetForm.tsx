@@ -51,7 +51,7 @@ export function ResetForm({ email }: { email?: string | null } = {}) {
   useEffect(() => {
     if (!ready || !wanted.current) return;
     wanted.current = false;
-    form.current?.requestSubmit();   // the same checks and the same handler as a tap
+    form.current?.requestSubmit?.();   // the same checks and the same handler as a tap (an iPhone from before 2022 has no such call: nothing happens, as before)
   }, [ready]);
 
   // Two taps in the same instant both got here before the button could be switched off: two saves were sent, and the second, refused
