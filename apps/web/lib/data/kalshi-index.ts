@@ -78,7 +78,7 @@ export function singular(words: readonly string[]): string[] | undefined {
  *  the word: "nets" must not find the Hornets, nor "port" every bet in sports. */
 const nickOf = (t: Tuple) => [...kalshiNicknames(t[0]), ...leagueWords(t[0]), ...collegeWords(t[0], t[1], t[2]), ...spursToo(t[1]), ...topicWords(t[3])];
 /** What people call a league whose topic is its letters: "football" listed only bets with the word in their title, the champions, and no game (Dec 29). */
-const SPORT_WORDS: Record<string, string> = { "sports.nfl": "football", "sports.cfb": "college football", "sports.nba": "basketball", "sports.ncaab": "college basketball", "sports.nhl": "hockey", "sports.mlb": "baseball" };
+const SPORT_WORDS: Record<string, string> = { "sports.nfl": "football", "sports.cfb": "college football", "sports.nba": "basketball", "sports.ncaab": "college basketball", "sports.nhl": "hockey", "sports.mlb": "baseball", "finance.daily-close": "stocks" };
 /** "other" is no word people mean: it is left out. */
 const topicWords = (topic: string) => {
   let w = topicSeen.get(topic);

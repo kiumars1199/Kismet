@@ -11,7 +11,7 @@ const LEAGUES: [string, string][] = [
   ["NCAAF", "ncaa college football cfb"], ["NBA", "basketball hoops"],
   ["UFC", "ufc mma fight fights night"], ["BOXING", "boxing fight fights night"], ["WWE", "wwe wrestling"],
   ["NASCAR", "nascar race racing"], ["F1", "f1 formula race racing"], ["INDYCAR", "indycar race racing"], ["PGA", "pga tour golf"], ["LIVTOUR", "liv tour golf"],
-  ["CHESS", "chess"], ["RUGBYNRL", "rugby nrl"], ["RUGBY", "rugby"], ["NRL", "rugby nrl"], ["IPL", "ipl cricket"], ["CRICKET", "cricket"],
+  ["CHESS", "chess"], ["RUGBYNRL", "rugby nrl"], ["RUGBY", "rugby"], ["NRL", "rugby nrl"], ["IPL", "ipl cricket"], ["T20", "t20 twenty20 cricket"], ["CRICKET", "cricket"],
 ];
 const NONE: readonly string[] = [], seen = new Map<string, readonly string[]>();   // a few thousand series for 164,000 bets
 
