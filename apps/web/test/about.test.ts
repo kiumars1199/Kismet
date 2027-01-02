@@ -24,6 +24,8 @@ describe("/about explainer", () => {
       expect(h.match(/<h1/g)).toHaveLength(1);
       expect(text).toContain("How it works");
       expect(text).toContain(`after ${venue}'s fee`);
+      // Jan 2: the first sentence says what the venue is before it says what Kismet does with it, as the home page does
+      expect(text).toContain(`${on === "true" ? "Kalshi is a US site" : "Polymarket is a site"} where you bet on sports and events. Kismet lists its bets most likely to win today`);
       expect(text).toContain("Kismet never places bets");
       expect(text).toContain(RISK_NOTE);
       expect(h).toContain('href="/signup"');

@@ -30,7 +30,9 @@ export default function Page() {
     <article className="mx-auto flex w-full max-w-2xl flex-col gap-7 pb-10 pt-2 md:pt-10">
       <div className="flex flex-col gap-2.5">
         <h1 className="font-heading text-[32px] font-bold leading-[1.08] tracking-[-0.03em] sm:text-[44px]">How it works</h1>
-        <p className="text-[17px] leading-snug text-soft">Kismet lists today&apos;s {venue} bets most likely to win, with the chance, the payout and what $10 pays.</p>
+        {/* The venue is said first, in plain words, as on the home page (owner, Dec 23: "so a baby knows what we do"). This page opened with
+            "today's Kalshi bets" and never said what Kalshi is (Jan 2): ads and shared links land here too. */}
+        <p data-testid="about-lead" className="text-[17px] leading-snug text-soft">{kalshiOn ? "Kalshi is a US site" : "Polymarket is a site"} where you bet on sports and events. Kismet lists its bets most likely to win today, with the chance, the payout and what $10 pays.</p>
       </div>
 
       <div className="flex flex-col gap-5">
