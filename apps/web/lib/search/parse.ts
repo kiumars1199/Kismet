@@ -389,6 +389,7 @@ const SAID: Rule[] = [
   // "stocks" alone: the market's own bets too, not only single companies'. "nvidia stock" stays Nvidia's
   [re(`stocks?(?! market)(?: prices?)?(?: ${WAY})?`), (_, p) => { const alone = !p.text.length && !p.topics, chip = addTopic(p, "finance.stocks"); if (alone) addTopic(p, "finance.daily-close"); return chip; }],
   [re("hourly"), () => null],
+  [/^free(?=\s+(?:sports? |betting )?(?:picks?|bets?|tips?|parlays?)(?:\s|$|[,;?!.]))/i, () => null],   // "free picks" found bets on a chatbot's free plan (Jan 2)
   // Jan 2: a sport by its other names. Today answered "us football" with gas prices, "pro hockey" with basketball and "national football league" with college football; "men's tennis" found nothing
   [re("(?:american|u\\.?s\\.?a?|gridiron) football"), (_, p) => (addTopic(p, "sports.cfb"), { ...addTopic(p, "sports.nfl"), label: "Football" })],
   [re("national football league"), (_, p) => addTopic(p, "sports.nfl")],
