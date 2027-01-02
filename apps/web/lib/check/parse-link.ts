@@ -147,3 +147,16 @@ export function resolveLink(p: ParsedLink, store: Idx, open?: (m: StoreMarket) =
   // Polymarket US: a US-only market (id "us-…", slug = US event slug) or an international market with a US twin
   return store.markets.find((m) => has(m.us?.slug)) ?? store.markets.find((m) => m.venue === "us" && (has(m.market_slug) || has(m.slug))) ?? null;
 }
+
+/** The side a pasted link stands for, when nothing else says (Jan 2). A Kalshi link found through a Polymarket market's matched ticker
+ *  names that market's BEST side (lib/data/store.ts venuesOf exposes the ticker only for it): "…-HOU", Houston to win, on a market
+ *  listed [Colts, Texans]. The check opened side 0 whatever the link said, so the Texans' link showed the Colts' chance and payout,
+ *  under "Your bet: Colts", and used the day's free check on it. Every other link keeps the first side, as before. */
+export function linkSide(p: ParsedLink, m: { kalshi_matched_ticker?: string; best: { side_index: number; outcome: string } }): 0 | 1 {
+  const t = m.kalshi_matched_ticker?.toLowerCase();
+  if (p.venue !== "kalshi" || !t || !p.parts.some((x) => x.toLowerCase() === t)) return 0;
+  // The ticker's Yes is the best side, unless the best side is a "No": then the ticker's Yes is the other one (engine/venues.py
+  // kalshi_price; the same rule as lib/check/kalshi-price.ts yesSide). A Kalshi link is a link to the ticker's Yes (review, Jan 2).
+  const best = m.best.side_index === 1 ? 1 : 0;
+  return m.best.outcome.toLowerCase() === "no" ? ((1 - best) as 0 | 1) : best;
+}

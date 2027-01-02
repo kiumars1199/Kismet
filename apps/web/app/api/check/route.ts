@@ -11,7 +11,7 @@ import { notFound, liveMarketBody, withTier } from "@/lib/data/respond";
 import { MAX_STAKE, MIN_STAKE, validate } from "@/lib/check/compute";
 import { countCheck } from "@/lib/check/limit";
 import { isOpenIn, NOT_OPEN } from "@/lib/check/open";
-import { MAX_LINK, parseLink, resolveLink } from "@/lib/check/parse-link";
+import { MAX_LINK, linkSide, parseLink, resolveLink } from "@/lib/check/parse-link";
 import { buildCheck } from "@/lib/check/response";
 import { kalshiOwnPrices } from "@/lib/check/kalshi-price";
 import { getKalshiIndex } from "@/lib/data/store";
@@ -23,7 +23,7 @@ export const dynamic = "force-dynamic";
 const Body = z.object({
   m: z.string().trim().min(1).max(120).optional(),
   link: z.string().trim().min(1).max(MAX_LINK).optional(),
-  side: z.union([z.literal(0), z.literal(1)]).default(0),
+  side: z.union([z.literal(0), z.literal(1)]).optional(),   // not sent with a link: the side the link stands for (linkSide)
   price: z.number().optional(),
   stake: z.number().default(100),
 }).strict().refine((b) => !!b.m !== !!b.link, { message: "Send m or link" });
@@ -34,15 +34,17 @@ export async function POST(req: Request) {
   if (raw === TOO_LARGE) return tooLarge();
   const parsed = Body.safeParse(raw);
   if (!parsed.success) return Response.json({ error: "Send a market id or a link", code: "bad_request" }, { status: 400 });
-  const { m: id, link, side, price, stake } = parsed.data;
+  const { m: id, link, side: sentSide, price, stake } = parsed.data;
   const bad = validate(price ?? 0.5, stake);   // price omitted = the market's own, checked below
   if (bad) return Response.json({ error: bad === "stake_range" ? `Stake must be between $${MIN_STAKE} and $${MAX_STAKE.toLocaleString("en-US")}.` : "Price must be between 1% and 99%.", code: bad }, { status: 400 });
 
   return withTier(req, "markets", async (store, tier, me) => {
     let kalshiParts: string[] | null = null;
+    let parsedLink: ReturnType<typeof parseLink> = null;
     let market = id ? (store.byId.get(id) ?? store.flagsById.get(id)) : undefined;
     if (link) {
       const p = parseLink(link);
+      parsedLink = p;
       market = p ? (resolveLink(p, store, (m) => isOpenIn(m, store)) ?? undefined) : undefined;   // an event's link: its first bet still open
       if (p?.venue === "kalshi") kalshiParts = p.parts.map((x) => x.toLowerCase());
     }
@@ -53,6 +55,7 @@ export async function POST(req: Request) {
       if (hits.length) return Response.json({ hits });
     }
     if (!market || !isOpenIn(market, store)) return Response.json({ error: NOT_OPEN, code: "not_found" }, { status: 404 });
+    const side = sentSide ?? (parsedLink ? linkSide(parsedLink, market) : 0);
     if (!market.sides.some((s) => s.side_index === side)) return notFound("Side");
 
     const c = await countCheck(req, tier, me.user?.id, market.id, side);
