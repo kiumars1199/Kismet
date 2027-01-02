@@ -1,0 +1,70 @@
+"use client";
+
+// F14: the market's price over time (this side, % chance), with its basis line. Fixed height in every state, so the
+// drawer never jumps. Data: GET /api/markets/<id>/history (Polymarket prices only).
+import { useEffect, useState } from "react";
+import { Ago } from "@/components/clock";
+import { basisLine, tickPct } from "@/lib/history/points";
+import { PlainChart } from "./PlainChart";
+import { loadHistory, type History as Body } from "@/lib/history/load";
+
+type State = { status: "loading" } | { status: "error" } | { status: "ok"; body: Body };
+
+const H = "h-[200px]";
+/** The card is 360 px in every state (loading, chart, empty, error) so nothing below it moves; opening the details (a tap) may grow it. */
+export const HISTORY_CARD_H = "min-h-[360px]";
+const day = (t: number) => new Date(t * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+const when = (t: number) => new Date(t * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric" });
+
+/** Up to four dates under the line, evenly apart; hours when it is all about a day, and never one date twice. */
+export function timeTicks(from: number, to: number): { x: number; label: string }[] {
+  const say = to - from < 2 * 86400 ? (t: number) => new Date(t * 1000).toLocaleTimeString("en-US", { hour: "numeric" }) : day;
+  return [0, 1, 2, 3].map((i) => from + ((to - from) * i) / 3).map((x) => ({ x, label: say(x) })).filter((t, i, all) => all.findIndex((o) => o.label === t.label) === i);
+}
+
+/** `flip`: the history is the best side's; the other side of a two-way bet is 1 − that. */
+export function PriceHistory({ id, outcome, flip = false }: { id: string; outcome: string; flip?: boolean }) {
+  const [state, setState] = useState<State>({ status: "loading" });
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    let live = true;
+    setState({ status: "loading" });
+    loadHistory(id).then((body) => { if (live) setState({ status: "ok", body }); }, () => { if (live) setState({ status: "error" }); });
+    return () => { live = false; };
+  }, [id, retry]);
+
+  const body = state.status === "ok" ? state.body : null;
+  const pts = (body?.points ?? []).map((p) => (flip ? { ...p, p: 1 - p.p } : p));
+  return (
+    <figure className={`m-0 flex ${HISTORY_CARD_H} flex-col rounded-card border border-border bg-surface p-4`} data-testid="price-history">
+      <figcaption className="mb-2 h-5 shrink-0 text-sm font-semibold">Price over time</figcaption>
+      <div className={`${H} w-full shrink-0`}>
+        {state.status === "loading" ? (
+          <div key="loading" className={`${H} animate-pulse rounded-input bg-muted-bg`} role="status" aria-busy="true" aria-label="Loading price history" />
+        ) : state.status === "error" ? (
+          <div key="error" className={`${H} flex flex-col items-start justify-center gap-2 text-sm text-muted`} role="alert">
+            <p>Couldn&apos;t load the price history.</p>
+            <button type="button" onClick={() => setRetry((n) => n + 1)} className="min-h-11 rounded-input border border-border px-4 text-text hover:border-accent-border">Try again</button>
+          </div>
+        ) : pts.length < 2 ? (
+          <div key="empty" className={`${H} flex items-center text-sm text-muted`} data-testid="history-empty">No price history for this bet yet</div>
+        ) : (
+          <div key="chart" className={`${H} w-full`} role="img" aria-label={`Chart: the price of ${outcome} from ${tickPct(pts[0]!.p)} on ${day(pts[0]!.t)} to ${tickPct(pts.at(-1)!.p)} on ${day(pts.at(-1)!.t)}.`} data-testid="history-chart">
+            <PlainChart lines={[{ pts: pts.map((p) => ({ x: p.t, y: p.p })), stroke: "var(--accent)" }]} from={pts[0]!.t} to={pts.at(-1)!.t} ticks={timeTicks(pts[0]!.t, pts.at(-1)!.t)} yTick={tickPct} tip={(p) => [when(p.x), `${outcome}: ${tickPct(p.y)}`]} />
+          </div>
+        )}
+      </div>
+      <p className="mt-2 h-8 shrink-0 overflow-hidden text-xs text-muted" data-testid="history-basis">
+        {body && body.interval_s && pts.length >= 2 ? `${basisLine(body.venue, body.interval_s)}. Chance of ${outcome}.` : "Prices from Polymarket."}
+      </p>
+      <details className="mt-1 shrink-0 text-xs text-muted" data-testid="history-details">
+        <summary className="inline-flex min-h-11 cursor-pointer items-center text-soft">Where this comes from<span aria-hidden="true" className="ml-1.5">▾</span></summary>
+        <p className="mt-1" data-testid="history-source">
+          {body && pts.length >= 2
+            ? <>Polymarket&apos;s own price history for this outcome{body.source === "live" ? ", fetched when you opened this" : ", saved with the latest scan"} · latest point <Ago at={body.as_of} />. Free accounts see it up to their delayed scan.</>
+            : "Polymarket's own price history for this outcome, when it has one."}
+        </p>
+      </details>
+    </figure>
+  );
+}

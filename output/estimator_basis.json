@@ -1,0 +1,35 @@
+{
+ "mismatch_by_distance": {
+  "0.00-0.05%": {
+   "markets": 8,
+   "mismatches": 2
+  },
+  "0.05-0.10%": {
+   "markets": 5,
+   "mismatches": 1
+  },
+  "0.10-0.20%": {
+   "markets": 10,
+   "mismatches": 0
+  },
+  "0.20-0.50%": {
+   "markets": 33,
+   "mismatches": 0
+  },
+  "0.50-1.00%": {
+   "markets": 55,
+   "mismatches": 0
+  },
+  "1.00-100.00%": {
+   "markets": 1184,
+   "mismatches": 0
+  }
+ },
+ "coinbase_vs_kraken_hourly": {
+  "n": 693,
+  "mean_bps": -0.66,
+  "p50_abs_bps": 0.76,
+  "p95_abs_bps": 2.79,
+  "max_abs_bps": 18.68
+ }
+}

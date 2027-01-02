@@ -1,10 +1,10 @@
 # 04 · Filters, search, sort, grouping
 
-Goal: everything a trader can filter on Kalshi or Polymarket, plus the filters only MarketEdge
+Goal: everything a trader can filter on Kalshi or Polymarket, plus the filters only Kismet
 can offer (edge, win chance, confidence, execution). Sources in `11-research.md`.
 
 ## Parity checklist
-| Filter / sort | Kalshi | Polymarket | Others | MarketEdge field / status |
+| Filter / sort | Kalshi | Polymarket | Others | Kismet field / status |
 |---|---|---|---|---|
 | Category chips, multi-select | ✓ | ✓ | ✓ | `category` + taxonomy tree (§ Topic) |
 | Sub-category / league / topic | ✓ (tags per category) | ✓ (sub-pages) | ✓ | `niche`, `tags`, derived (`03` §2) |
@@ -64,7 +64,12 @@ export const FilterState = z.object({
   volume_min: z.number().optional(), volume_24h_min: z.number().optional(),
   liquidity_min: z.number().optional(), spread_max: z.number().optional(),
   watchlisted_only: z.boolean().optional(), favorites_only: z.boolean().optional(),
+  ids: z.array(z.string().max(120)).max(100).optional(),   // the browser sends the saved bets here for watchlisted_only
   group_by_event: z.boolean().default(true),
+  ladder: z.boolean().default(false),   // URL `ld=1` (T-cov3). Best bets only: one bet per event (top by return, then close, then id),
+                                        // row.moreInEvent = the event's other bets; /api/events/[id] lists them all. Off until the
+                                        // engine's counts.json/top.json mirror it and the cards show "+N more in this event". `ld=1` only asks: it takes
+                                        // effect only while the server env KISMET_LADDER=1 (default off), so no URL turns it on.
   sort: z.object({ key: SortKey, dir: z.enum(["asc","desc"]) })
         .default({ key: "roi", dir: "desc" }),       // shown as "Best expected return"
   win_prob_floor_default: z.number().default(0.4),     // default view hides < 40% chance (long shots)
@@ -76,10 +81,11 @@ type SortKey = "edge" | "edge_low" | "realistic_edge" | "roi" | "win_prob" | "pr
 ```
 
 ### URL encoding
+The side asked for is written `sd` (Jan 1 2027): `side=0` or `side=1` belongs to an opened bet.
 Short keys, omitted when default, arrays comma-joined; parse with the zod schema, ignore unknown keys.
 `/markets?c=sports&t=sports.nfl,sports.cfb&mt=spreads,totals&e=0.03&conf=1&cw=24&s=edge.desc`
 Key map in `lib/filters/url.ts`: `q, view, c, xc, t, mt, per, side, p0, p1, wp, e, conf, roi, val,
-vd, ret, cap, ev, cw, ca, live, fq, vol, v24, liq, sp, wl, fav, g, s, pg, ps`.
+vd, ret, cap, ev, cw, ca, live, fq, vol, v24, liq, sp, wl, ids, fav, g, s, pg, ps`.
 Round-trip test: `parse(serialize(x)) == x` for 200 random states (Vitest property test).
 
 ### Server filtering (pseudocode, `lib/filters/apply.ts`)
@@ -134,16 +140,20 @@ facet (standard faceted search), so chips show "NFL (214)". Zero-count options s
 `Crypto` · `Hide sports` · plus the user's favorite topics. Each chip = a FilterState patch.
 
 ## Presets
-A preset is a named FilterState + sort + visible columns (`03` §3 `presets`). Built-in presets ship
+A preset is a named FilterState + sort + visible columns (`03` §3 `presets`). "Closes today" and "this week" are kept as 24 hours and 7 days, "Tomorrow" as `closes_day: "tomorrow"` (that day again at each opening); an alert made from a view keeps them the same way, with its `tz`. Built-in presets ship
 read-only (can be duplicated):
 | Preset | Patch |
 |---|---|
-| Best bets right now (default) | `view=flags, vd=worth it, wp=0.4, s=roi.desc` |
-| Most likely to win | `view=flags, wp=0.8, s=win_prob.desc` |
-| Weather tomorrow | `t=weather, cw=36, conf=1` |
-| NFL favorites, 1–3 days out | `t=sports.nfl, side=favorite, ca=24, cw=96, e=0.02` |
-| Soccer pre-game | `t=sports.soccer, cw=48, conf=1` |
-| Cheap longshots to avoid | `side=underdog, p1=0.25, s=edge.asc` (education) |
-| Closing in 6 hours | `cw=6, conf=1` |
-| Big capacity | `view=flags, cap=1000` |
-| Crypto daily | `c=crypto, fq=daily` |
+| Most likely right now | `x0=1.1, s=win_prob.desc` (every one below adds to this) |
+| 80% chance or more | `wp=0.8` |
+| Closing in 6 hours | `cw=6` |
+| NFL, next 4 days | `t=sports.nfl, cw=96` |
+| Soccer, next 2 days | `t=sports.soccer, cw=48` |
+| Weather, next 36 hours | `t=weather, cw=36` |
+| Crypto | `c=crypto` |
+| Pays 3x or more | `x0=3, wp=0` |
+
+An alert or a dashboard panel offers its own built-in views (`lib/views.ts`, Dec 24 2026). All but "All markets" read Today's list
+(`view=flags, bt=1, x0=1.1, s=win_prob.desc`, Kalshi first), plus one condition each: 80% chance or more, closing in 6 hours, NFL, soccer,
+weather, crypto. They used to ask for the model's picks, so with no pick in the scan the alert could never go off. An alert saved with a
+built-in view follows the view as it is now.
