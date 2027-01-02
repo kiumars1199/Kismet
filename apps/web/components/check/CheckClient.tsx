@@ -373,14 +373,19 @@ export function CheckClient({ limitedNow = false, limitedOut = false, noSession 
   useEffect(() => {
     const now = new URLSearchParams(window.location.search);
     const q = openedWords(now.get(FIND) ?? "");
-    if (!q || now.get("m")) { setAwaitingOpened(false); return; }
-    setText((t) => t || q);
+    // The address wins over the words the page was sent with (review, Jan 2). Back onto this page brings its first HTML's words back
+    // ("lakers") though the address has since moved on ("celtics", or nothing once a link was checked): the box showed the old words
+    // and searched them again. Only words typed before the code started are kept over the address, as before.
+    const sent = openedWords(openedFind);
+    if (!q || now.get("m")) { setAwaitingOpened(false); if (sent) setText((t) => (t === sent ? "" : t)); return; }
+    setText((t) => (t && t !== sent ? t : q));
     // Check pressed before the code had started: the form itself opened /check?find=… (Dec 27). The page then only searched as if the
     // words were being typed, which is quiet and leaves links to Check: a pasted link sat in the box with nothing under it, and words that
     // match nothing, or one letter, said nothing either. The address is answered as the press it was. (Back or a refresh onto words
     // that had rows gets the same rows.) Asked for in the next pass, below: in this one the box is still empty, which the typing search
     // reads as "cleared" and drops the answer.
     setOpenedWith(q);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, for the address and the words the page opened with
   }, []);
   const [openedWith, setOpenedWith] = useState<string | null>(null);
   useEffect(() => {
