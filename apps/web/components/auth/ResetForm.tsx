@@ -43,8 +43,16 @@ export function ResetForm({ email }: { email?: string | null } = {}) {
   // Until then it is a plain button, so an early tap does nothing and the password stays.
   const [ready, setReady] = useState(false);
 
+  // Two taps in the same instant both got here before the button could be switched off: two saves were sent, and the second, refused
+  // because the link was spent by the first, could answer last and put an error over "Password changed" (Jan 2).
+  const sending = useRef(false);
   async function save(e: FormEvent) {
     e.preventDefault();
+    if (sending.current) return;
+    sending.current = true;
+    try { await send(); } finally { sending.current = false; }
+  }
+  async function send() {
     setState("busy");
     setError("");
     const res = await fetchEnds("/api/auth/password/update", {

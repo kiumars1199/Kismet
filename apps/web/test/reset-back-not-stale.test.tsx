@@ -47,3 +47,15 @@ it("a page opened afresh (a new reset link) finds no mark: its form is never tak
   expect(refresh).not.toHaveBeenCalled();
   expect(screen.getByRole("button", { name: "Save new password" })).toBeTruthy();
 });
+
+// Jan 2: two taps in one instant sent the save twice; the second was refused (the link was spent) and could answer last
+it("two taps in the same instant send one save", async () => {
+  const fetched = vi.fn(() => Promise.resolve(new Response("{}")));
+  vi.stubGlobal("fetch", fetched);
+  render(<ResetForm />);
+  fireEvent.change(screen.getByLabelText("New password", { selector: "input" }), { target: { value: "a new long password 9" } });
+  const form = screen.getByRole("button", { name: "Save new password" }).closest("form")!;
+  await act(async () => { fireEvent.submit(form); fireEvent.submit(form); });
+  await waitFor(() => expect(screen.getByRole("heading", { name: "Password changed" })).toBeTruthy());
+  expect(fetched).toHaveBeenCalledTimes(1);
+});
