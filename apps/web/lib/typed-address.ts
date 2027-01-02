@@ -29,3 +29,16 @@ export function withoutSentenceEnd(path: string): string | null {
   const first = cut.split("/")[1]!.toLowerCase();
   return first === "m" || first === "event" || TYPED_PAGES.has(first) ? cut : null;
 }
+
+/** The same, when the link names a side: "…/m/6674492?side=1." carries the full stop in the query, so the page opened on the wrong
+ *  side (review, Jan 2). The query with `side` tidied ("side=1"), else null. Only on a bet's link, and only the side: no other value is
+ *  touched. */
+export function sideWithoutSentenceEnd(path: string, search: URLSearchParams): URLSearchParams | null {
+  if (!/^\/m\//i.test(path)) return null;
+  const side = search.get("side");
+  const m = side === null ? null : /^([01])[.,;:!?)]+$/.exec(side);
+  if (!m) return null;
+  const out = new URLSearchParams(search);
+  out.set("side", m[1]!);
+  return out;
+}
