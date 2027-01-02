@@ -110,6 +110,7 @@ export function ResetForm({ email }: { email?: string | null } = {}) {
           value={password} onChange={(e) => setPassword(e.target.value)} className={`${input} w-full pr-20`}
         />
         <button type="button" aria-pressed={show} aria-label="Show password" onClick={() => setShow((v) => !v)}
+          onMouseDown={(e) => e.preventDefault()}   // a tap leaves the focus in the password box (Jan 2): typing goes on, a phone's keyboard stays up
           className="absolute inset-y-0 right-0 min-w-16 px-3 text-xs font-medium text-accent-hover">
           {show ? "Hide" : "Show"}
         </button>

@@ -602,6 +602,9 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
                 {!ready && <span id={EARLY_SHOW} hidden className="peer/show" />}
                 <a
                   role="button" aria-pressed={show} aria-label="Show password" href={`#${EARLY_SHOW}`}
+                  // A tap leaves the focus where it was (Jan 2): it moved here, so the next letter typed into the password went nowhere, and
+                  // a phone's keyboard closed mid-password. The keyboard's own Tab still reaches this control.
+                  onMouseDown={(e) => e.preventDefault()}
                   onClick={(e) => { e.preventDefault(); setShow((v) => !v); }}
                   onKeyDown={(e) => { if (e.key === " ") { e.preventDefault(); setShow((v) => !v); } }}   // a button answers Space; a link does not by itself
                   className="absolute inset-y-0 right-0 flex min-w-16 items-center justify-center px-3 text-xs font-medium text-accent-hover peer-target/show:cursor-progress peer-target/show:opacity-60"
