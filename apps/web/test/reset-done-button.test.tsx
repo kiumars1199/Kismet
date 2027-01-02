@@ -4,7 +4,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, expect, it, vi } from "vitest";
 import { ResetForm } from "@/components/auth/ResetForm";
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); sessionStorage.clear(); });
 
 it("after saving: Go to Today is a button-sized link to the front page", async () => {
   vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response("{}"))));

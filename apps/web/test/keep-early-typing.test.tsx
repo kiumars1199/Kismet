@@ -9,7 +9,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { ReactElement } from "react";
 
 const params = vi.hoisted(() => ({ value: "" }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), useSearchParams: () => new URLSearchParams(params.value) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }), useSearchParams: () => new URLSearchParams(params.value) }));
 vi.mock("@/lib/me", () => ({ currentMe: () => null, useMe: () => null, loadMe: vi.fn() }));
 vi.mock("@/components/journal/LogBetButton", () => ({ LogBetButton: () => null }));
 vi.mock("@/components/check/HowToBet", () => ({ HowToBet: () => null }));
