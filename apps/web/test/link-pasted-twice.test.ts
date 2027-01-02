@@ -27,6 +27,13 @@ describe("everything else as before", () => {
   it("an address that is not a venue's, with another inside it, stays as typed", () => {
     expect(linkIn("example.com/?u=https://x.y/z")).toBe("example.com/?u=https://x.y/z");
   });
+  // review, Jan 2: a first version split these in two and answered "That's more than one link"
+  it("a venue link carrying ANOTHER VENUE's link in its tail is still that one link", () => {
+    expect(venueLinks(`${K}?ref=${P}`)).toHaveLength(1);
+    expect(parseLink(`${K}?ref=${P}`)).toEqual(parseLink(K));
+    expect(venueLinks("https://kismetodds.com/check?m=abc&next=https://kismetodds.com/check?m=def")).toHaveLength(1);
+    expect(parseLink(`${P}#${K}`)).toEqual(parseLink(P));
+  });
   it("a venue link carrying another address in its tail is still that one link", () => {
     expect(parseLink(`${P}?ref=https://t.co/abc`)).toEqual(parseLink(P));
   });
