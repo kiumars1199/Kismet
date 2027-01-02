@@ -417,18 +417,19 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
     return (
       <div role="status" className="flex flex-col gap-3 rounded-card border border-accent-border bg-accent-bg p-5">
         <h2 ref={sentHeading} tabIndex={-1} className="text-lg font-semibold text-accent-soft outline-none">Check your email</h2>
+        {/* break-words as well as "anywhere": Safari before 15.4 (older iPhones) does not know "anywhere" and would let it run out again. */}
         {/* The address breaks wherever it must (Jan 2): a long one has no spaces, so it ran out of the card and made the whole page wider
             than the screen (46 characters at 390 px), cut off for the very person checking it for a typo. */}
         <p className="text-sm leading-relaxed text-accent-softer">
           {/* Dec 26: the emailed links finish in any browser (supabase/templates), so none of these ask for this one. Inside TikTok's or
               Instagram's browser (lib/auth/in-app.ts) it says where the link opens: not back here. */}
           {state === "sent" ? (
-            inApp ? <>We sent a sign-in link to <span data-sent-to className="font-medium text-accent-soft [overflow-wrap:anywhere]">{email}</span>. {IN_APP_LINK}</>
-              : <>We sent a sign-in link to <span data-sent-to className="font-medium text-accent-soft [overflow-wrap:anywhere]">{email}</span>. Open it on any device.
+            inApp ? <>We sent a sign-in link to <span data-sent-to className="break-words font-medium text-accent-soft [overflow-wrap:anywhere]">{email}</span>. {IN_APP_LINK}</>
+              : <>We sent a sign-in link to <span data-sent-to className="break-words font-medium text-accent-soft [overflow-wrap:anywhere]">{email}</span>. Open it on any device.
               It works once and expires in 15 minutes.</>
           ) : (
-            inApp ? <>To finish, confirm your email: open the link we sent to <span data-sent-to className="font-medium text-accent-soft [overflow-wrap:anywhere]">{email}</span>. {IN_APP_LINK}</>
-              : <>To finish, confirm your email: open the link we sent to <span data-sent-to className="font-medium text-accent-soft [overflow-wrap:anywhere]">{email}</span>, on
+            inApp ? <>To finish, confirm your email: open the link we sent to <span data-sent-to className="break-words font-medium text-accent-soft [overflow-wrap:anywhere]">{email}</span>. {IN_APP_LINK}</>
+              : <>To finish, confirm your email: open the link we sent to <span data-sent-to className="break-words font-medium text-accent-soft [overflow-wrap:anywhere]">{email}</span>, on
               any device, and you&apos;re signed in there. It works once and expires in 15 minutes.</>
           )}
         </p>

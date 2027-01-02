@@ -191,3 +191,12 @@ export function kalshiNicknames(ticker: string | null | undefined): string[] {
   }
   return names(side).length ? names(side) : names(tail);   // "KXNFLWINS-KC-..." names its team first
 }
+
+const PRO = new Set(["nba", "nfl", "nhl", "mlb"]);
+/** The same for a Polymarket game, told by its teams' names: "49ers" and "panthers" began a parlay with Charlotte's and Georgia State's college games, "sixers"
+ *  with cricket's Sydney Sixers, and "niners" with a signing (Jan 2). */
+export const gameNicknamed = (m: { niche: string; event: string | null }, words: readonly string[]): boolean => {
+  if (!PRO.has(m.niche) || !m.event || !words.some((w) => TEAM_WORDS.has(w))) return false;
+  const teams = m.event.split(":")[0]!.toLowerCase().split(/ (?:vs\.?|at|@) /);
+  return teams.length === 2 && teams.some((t) => words.some((w) => t === w || t.endsWith(` ${w}`)) || shortNames(t).some((n) => words.includes(n)));
+};

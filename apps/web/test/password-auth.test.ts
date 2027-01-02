@@ -407,5 +407,7 @@ describe("an address the server turns down is said to be the address", () => {
     const res = await password(post("/api/auth/password", { action: "signup", email: "ok@x.test", password: "p".repeat(80), accept: true, next: "/" }));
     expect(res.status).toBe(400);
     expect((await res.json()).error).toBe("That password can't be used. Use 8 to 72 characters.");
+    const login = await password(post("/api/auth/password", { action: "signin", email: "ok@x.test", password: "p".repeat(80), accept: true, next: "/" }));
+    expect((await login.json()).error).toBe("Wrong email or password.");   // logging in: no account has one that long
   });
 });

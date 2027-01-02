@@ -7,7 +7,7 @@ import { accountsOffNote, authEnabled, getUser, safeNext } from "@/lib/auth/serv
 import { calmDestination } from "@/lib/auth/calm-destination";
 import { BetLine, KALSHI_BET_LEDE } from "@/components/auth/BetLine";
 import { LinkPending } from "@/components/shell/LinkPending";   // "Log in" / "Sign up" under the form: the other page's shape while it loads (Dec 27)
-import { signupBetTitle } from "@/lib/teaser";
+import { signupBetGone, signupBetTitle } from "@/lib/teaser";
 import { FREE_BETS_LINE } from "@/lib/entitlements";
 import { SITE } from "@/lib/site";
 import { usd } from "@/lib/format";
@@ -52,6 +52,9 @@ const WALL: [RegExp, string][] = [
   [/^\/alerts(?:[/?#]|$)/, "Sign up free to set alerts."],
   [/^\/(?:dashboards|settings|account)(?:[/?#]|$)/, "Sign up free to save your settings."],
 ];
+/** In place of "Sign up free to see this bet…" when the link is to a Kalshi bet that is not open (lib/teaser.ts signupBetGone): the
+ *  page does not promise a bet that signing up will not show. */
+export const BET_GONE_LINE = "That bet isn't open any more, or its link is incomplete. Sign up free to see today's bets.";
 export const wallLine = (next: string): string | null => WALL.find(([re]) => re.test(next))?.[1] ?? null;
 
 /** "Start trial" on a plan sends a signed-out visitor here first (Plans.tsx: ?next=/pricing?start=pro_yearly). The page then said
@@ -93,7 +96,8 @@ export async function AuthPage({ mode, searchParams }: {
   const c = COPY[mode];
   const betTitle = mode === "signup" ? await signupBetTitle(next) : null;   // from the store by id, never from the URL
   const plan = mode === "signup" ? trialPlan(next) : null;
-  const wall = mode === "signup" && !betTitle ? (plan ? trialWall(plan) : wallLine(next) ?? (sp.invited === "1" ? INVITED_LINE : null)) : null;
+  const gone = mode === "signup" && !betTitle ? await signupBetGone(next).catch(() => false) : false;
+  const wall = mode === "signup" && !betTitle ? (gone ? BET_GONE_LINE : plan ? trialWall(plan) : wallLine(next) ?? (sp.invited === "1" ? INVITED_LINE : null)) : null;
   const ended = mode === "login" && sp.ended === "1";
   const paid = mode === "login" && next === "/account?checkout=success";
   const other = next === "/" ? c.other.href : `${c.other.href}?next=${encodeURIComponent(next)}`;

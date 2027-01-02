@@ -10,6 +10,7 @@ import { asksNothing } from "@/lib/check/asks-nothing";
 import { onlySport, teamPlays, typedSides, winnersAsked, winnersFirst, winsGame } from "@/lib/check/named-side";
 import { eachOf, inTurns, severalAsked } from "@/lib/check/several";
 import { polyTeamRows, TEAM_BETS, TEAM_POOL } from "@/lib/check/odds";
+import { shortNames } from "@/lib/kalshiTeams";
 import { otherSchoolsLast } from "@/lib/collegeTeams";
 import { withoutPlayoffs } from "@/lib/check/without-number";
 import { fullTeams, ownWordsFirst, PHRASE_POOL, phraseFirst } from "@/lib/check/phrase-first";
@@ -68,7 +69,7 @@ export async function GET(req: Request): Promise<Response> {
         const wins = apply(store, { ...FilterState.parse({ q, tz, ...TEAM_BETS }), page_size: PHRASE_POOL }, undefined, undefined, { quick: true }).rows.filter(winsGame);
         found.rows = [...wins, ...found.rows.filter((r) => !wins.some((w) => w.market === r.market))];
       }
-      const title = (r: (typeof found.rows)[number]) => [r.market.question, r.market.event ?? "", fullTitle(r.market, r.side), fullTeams(r.market)].join(" | ");
+      const title = (r: (typeof found.rows)[number]) => [r.market.question, r.market.event ?? "", fullTitle(r.market, r.side), fullTeams(r.market), ...shortNames(r.market.event ?? "")].join(" | ");   // "sixers" is the 76ers too, not only cricket's Sydney Sixers
       // as typed, and as read: "man u" is "manchester united", and Manchester City against Leeds United holds both words; "ohio st" is Ohio State, not Ohio against North Dakota State
       const lead = own(phraseFirst(phraseFirst(ownWordsFirst(winnersFirst(found.rows, q, read), asRead, title), asRead, title), q, title)).slice(0, 4);
       const teams = polyTeamRows(read(q), () => apply(store, { ...FilterState.parse({ q, tz, ...TEAM_BETS }), page_size: TEAM_POOL }, undefined, undefined, { quick: true }).rows);

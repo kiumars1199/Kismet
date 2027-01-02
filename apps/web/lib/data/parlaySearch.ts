@@ -28,7 +28,7 @@ import { isGameMarket } from "./honestCombos";
 import { honestBetOk } from "./honest";
 import { kalshiBetTypes, kalshiSearchRank } from "@/lib/kalshiGame";
 import { parse, removeChip } from "@/lib/search/parse";
-import { nicknamed } from "@/lib/kalshiTeams";
+import { gameNicknamed, nicknamed } from "@/lib/kalshiTeams";
 import { kalshiGameKey, type ParlayBet } from "./parlayBets";
 import type { Store } from "./store";
 
@@ -83,7 +83,7 @@ export function searchParlayBets(base: Store, q: string, ks?: Store, site: "kals
 function wholeFirst<T extends { market: StoreMarket }>(rows: readonly T[], words: readonly string[]): T[] {
   if (!words.length) return [...rows];
   // a nickname, "kings": that team's games before cricket's Canterbury Kings (Dec 29)
-  const place = rows.map(({ market: m }) => { if (nicknamed(m.kalshi_ticker, words)) return 0; const own = new Set(wordsOf(`${m.question} ${m.event} ${m.sides[0]?.outcome ?? ""}`)); 
+  const place = rows.map(({ market: m }) => { if (nicknamed(m.kalshi_ticker, words) || gameNicknamed(m, words)) return 0; const own = new Set(wordsOf(`${m.question} ${m.event} ${m.sides[0]?.outcome ?? ""}`)); 
     // a word that is nowhere in it was found by the team's full name: "kansas city chiefs" put "Chiefs vs. Chargers" after a signing bet (Dec 31)
     return words.every((w) => own.has(w) || ![...own].some((o) => o.startsWith(w))) ? 1 : 2; });
   return [0, 1, 2].flatMap((n) => rows.filter((_, i) => place[i] === n));
