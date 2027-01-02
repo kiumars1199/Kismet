@@ -92,7 +92,7 @@ export default async function Page() {
           {/* A paying member was told to "Upgrade for every bet" they already see (Dec 27). The plan is known here, on the server. */}
           Free shows {FREE_BETS_EXPLAINED}. {member
             ? <span data-testid="pricing-on-plan">You&apos;re on {ctx.tier === "premium" ? "Premium" : "Pro"}, so you see every bet in each range.</span>
-            : "Upgrade for every bet in each range."} Results are free for everyone. <Link href="/results" className="inline-flex min-h-11 min-w-11 items-center text-accent-hover underline-offset-4 hover:underline max-md:-my-3">See results</Link>
+            : "Upgrade for every bet in each range."} Results are free for everyone. <Link href="/results" className="inline-flex min-h-11 min-w-11 items-center text-accent-hover underline-offset-4 hover:underline -my-3">See results</Link>{/* -my-3 at every width (Jan 2): on a tablet the 44 px link pushed its line 10 px away from the one above */}
         </p>
         {/* Rule 3: plain by default. One plain proof line stays visible (it is also the Details' summary, with a chevron that says it opens);
             the full test numbers and their basis are one tap away, not above the plans */}
