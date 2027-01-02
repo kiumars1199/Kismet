@@ -13,8 +13,9 @@ export const _resetLive = () => { held = undefined; inflight = undefined; };
 
 async function build(nowS: number): Promise<LiveBody> {
   const ix = await getKalshiIndex();
-  const all = ix ? liveCandidates(ix.rows, nowS, ix.feeMult) : [], cands = liveAsk(all, nowS);
-  const none = (): LiveBody => ({ games: [], at: nowS, next: ix ? nextGames(ix.rows, nowS) : [] });
+  if (!ix) return { games: [], at: nowS, unavailable: true };   // the list of bets could not be read: said "no games in progress", and took the games off an open page (Jan 2)
+  const all = liveCandidates(ix.rows, nowS, ix.feeMult), cands = liveAsk(all, nowS);
+  const none = (): LiveBody => ({ games: [], at: nowS, next: nextGames(ix.rows, nowS) });
   if (!cands.length) return none();
   if (!liveQuotesOn()) return { games: [], at: nowS, unavailable: true };
   const q = await liveQuotes(cands.map((c) => c.ticker));

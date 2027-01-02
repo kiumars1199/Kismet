@@ -170,4 +170,11 @@ describe("server: snapshot cache and the gate", () => {
     const b = await data.liveSnapshot(Date.now() + 60_000);   // past the held answer
     expect(b).toMatchObject({ games: [], unavailable: true });
   });
+  it("Kalshi's list of bets not read: the same, not 'no games' (Jan 2)", async () => {
+    await setup({ user: { id: "u" }, tier: "pro" });
+    vi.resetModules();
+    vi.doMock("@/lib/data/store", () => ({ getKalshiIndex: async () => undefined }));
+    const { liveSnapshot } = await import("@/lib/data/live");
+    expect(await liveSnapshot()).toMatchObject({ games: [], unavailable: true });
+  });
 });
