@@ -503,7 +503,7 @@ function matches(ix: KalshiIndex, query: KalshiQuery, words: string[], now: numb
       let least = 2;
       for (const w of words) {
         const has = wordIn(hay, w);
-        if (has < least && !nick.some((n) => n.startsWith(w))) least = has;
+        if (has < least && !nick.some((n) => (WHOLE.has(w) ? n === w : n.startsWith(w)))) least = has;
         if (!least) break;
       }
       if (!least) continue;
