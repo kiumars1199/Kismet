@@ -1,9 +1,10 @@
 // The side of a bet a typed line or winner asks for, on Today. The list shows each bet's likelier side, so "tre jones over 14.5" gave "Not Tre Jones: 15+"
 // and "lakers -5.5" gave "Not Los Angeles Lakers wins by over 5.5" (Dec 29). Check a bet and All bets have the same rules in lib/check/.
 import { oddsAsked, polySidesBy } from "@/lib/check/odds";
-import { polyCover, polySpread, spreadAsked, spreadOff, wordsOf } from "@/lib/check/spread";
+import { polyCover, polySpread, polyTeam, spreadAsked, spreadOff, wordsOf } from "@/lib/check/spread";
 import { partWinner, polyWinner, winnerAsked, winnerIs } from "@/lib/check/winner";
 import { kalshiSearchRank } from "@/lib/kalshiGame";
+import { PART_WINNER } from "@/lib/partWinner";
 import { KALSHI_ID_PREFIX } from "@/lib/kalshiId";
 import { MONEY_WAY, type ParsedQuery } from "@/lib/search/parse";
 import { isNamedAnswer } from "@/lib/search/favoritesFirst";
@@ -57,6 +58,26 @@ const TO_WIN = /\bwin\b/i;
 /** Picks the side for each bet: a side, null = the opposite of the spread or the winner typed, so not listed, undefined = the words don't say.
  *  `words`: what the parser left as words, so "under 2x" and "over 60%" are not read as lines. `open`: whether a bet can be listed at all. */
 export function sideTyped(typed: string, words: string, found: readonly StoreMarket[], read: (s: string) => ParsedQuery, open: (m: StoreMarket) => boolean): ((m: StoreMarket) => Side | null | undefined) | undefined {
+  const by = asTyped(typed, words, found, read, open), asks = read(typed), named = wordsOf(words);
+  const has = (m: StoreMarket, team: string) => { const own = polyTeam(m.niche, team); return named.some((w) => own.has(w)); };
+  // "chiefs first half": who wins it was left out, its likelier-to-pay side being the Chargers' at 30% (Jan 2). The side of the team typed, as a whole game's winner is
+  const part = !!asks.periods && !asks.marketTypes && !asks.side && named.length > 0;
+  // "warriors over 110 points" was the Rockets' 110.5: the same number, of the team they play. "chiefs over 17.5 points" was their first half's (Jan 2)
+  const number = /\d/.test(typed), line = number || /\b(?:points?|pts|team totals?)\b/i.test(typed);
+  if (!part && !line) return by;
+  return (m) => {
+    const side = by?.(m);
+    if (m.id.startsWith(KALSHI_ID_PREFIX) || side === null) return side;
+    const [, team, half] = (line && TEAM_LINE.exec(m.question)) || [];
+    if (half && number && !asks.periods && has(m, team!)) return null;
+    if (team && !has(m, team) && (m.event ?? "").split(/ vs\.? /).some((t) => has(m, t))) return null;
+    if (side === undefined && part && PART_WINNER.test(m.question) && open(m)) { const [a, b] = m.sides.map((s) => has(m, s.outcome)) as [boolean, boolean]; return a === b ? undefined : m.sides[a ? 0 : 1]!; }
+    return side;
+  };
+}
+/** "Chiefs Team Total: O/U 23.5", "Chiefs 1H Team Total: O/U 10.5": the team, and the half. */
+export const TEAM_LINE = /^(.+?) (?:(\d[HQ]) )?Team Total: O\/U \d/;
+function asTyped(typed: string, words: string, found: readonly StoreMarket[], read: (s: string) => ParsedQuery, open: (m: StoreMarket) => boolean): ((m: StoreMarket) => Side | null | undefined) | undefined {
   // "nba underdogs", "nfl favorites": teams to win, one a game, as Kalshi's list has them. Polymarket's began with "Warriors to win the 1st half" (Jan 1)
   const asks = read(typed), { odds } = oddsAsked(asks);
   if (odds) {

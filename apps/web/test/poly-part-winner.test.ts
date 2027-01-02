@@ -24,6 +24,11 @@ it("who wins a part of the game, on the team typed", () => {
   for (const q of ["chiefs win first quarter", "chiefs 1q winner", "chiefs 1q ml", "chargers lose first quarter"]) expect(ids(q), q).toEqual(["q1 Chiefs"]);
   for (const q of ["chargers win 1st half", "chiefs lose 1st half", "first half winner chargers"]) expect(ids(q), q).toEqual(["h1 Chargers"]);
 });
+it("only the part typed: who wins it comes first, on the team typed", () => {   // Jan 2: "chiefs first half" began with a 10-point spread
+  expect(ids("chiefs first half")[0]).toBe("h1 Chiefs");
+  expect(ids("chargers 1st half")[0]).toBe("h1 Chargers");
+  expect(ids("chiefs first half spread")[0]).toMatch(/^h1by/);
+});
 it("a margin, a plain part, and the game's own winner are as they were", () => {
   expect(ids("chiefs win first half by 3")).toEqual(["h1by Chiefs"]);
   expect(ids("chiefs 1q").map((x) => x.split(" ")[0]).sort()).toEqual(["q1", "q1by"]);
